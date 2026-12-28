@@ -119,7 +119,7 @@ func _initialize() -> void:
 			quit(1)
 			return
 
-		var lower_path := model_path.to_lower()
+		var lower_path: String = model_path.to_lower()
 		if ("mercedes" in lower_path or "bugatti" in lower_path or "ford" in lower_path) and not has_vehicle_paint_finish:
 			push_error("Vehicle paint material did not receive the expected metallic clearcoat finish: " + model_path)
 			quit(1)
