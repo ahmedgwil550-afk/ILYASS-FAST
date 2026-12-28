@@ -5,6 +5,7 @@ const TrackEnvironment = preload("res://scripts/track_environment.gd")
 const PlayerCar = preload("res://scripts/player_car.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const MainMenu = preload("res://scripts/main_menu.gd")
+const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
 const TOTAL_LAPS := 2
 
 var track_data: Dictionary = {}
