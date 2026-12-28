@@ -26,7 +26,6 @@ static func _apply_finish(material: StandardMaterial3D, label: String, vehicle_i
 		material.clearcoat_enabled = true
 		material.clearcoat = 0.92
 		material.clearcoat_roughness = 0.12
-		material.metallic_specular = 0.65
 	elif "carbon" in label:
 		material.metallic = maxf(material.metallic, 0.42)
 		material.roughness = clampf(material.roughness, 0.22, 0.38)
@@ -40,8 +39,8 @@ static func _apply_finish(material: StandardMaterial3D, label: String, vehicle_i
 		material.metallic = maxf(material.metallic, 0.82)
 		material.roughness = clampf(material.roughness, 0.18, 0.36)
 	elif "glass" in label or "window" in label:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color = Color(0.018, 0.045, 0.065, 0.28)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		material.albedo_color = Color(0.08, 0.12, 0.15, 0.34)
 		material.metallic = 0.22
 		material.roughness = 0.055
 	elif "redlight" in label or "yellowlight" in label or label == "light" or "interactive_lights" in label:
