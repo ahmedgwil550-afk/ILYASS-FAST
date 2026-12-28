@@ -30,7 +30,16 @@ jobs:
           chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
       - name: Download all three vehicle source assets from the Mercedes release
         run: bash scripts/fetch_vehicle_assets.sh
-      - name: Import GLB and FBX assets and parse GDScript
-        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit
+      - name: Import GLB and FBX assets and fail on GDScript errors
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_LOG="$(mktemp)"
+          /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee "$GODOT_LOG"
+          if grep -q "SCRIPT ERROR:" "$GODOT_LOG"; then
+            echo "::error::Godot reported GDScript errors during project import."
+            exit 1
+          fi
+          rm -f "$GODOT_LOG"
       - name: Verify all three imported vehicle scenes contain renderable meshes
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
