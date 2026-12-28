@@ -10,6 +10,7 @@ test('Godot project uses the supported 4.8 mobile renderer and Jolt', () => {
   const project = read('godot/project.godot');
   assert.ok(project.includes('config/features=PackedStringArray("4.8", "Mobile")'));
   assert.ok(project.includes('renderer/rendering_method="mobile"'));
+  assert.ok(project.includes('textures/vram_compression/import_etc2_astc=true'), 'ETC2/ASTC import is enabled for iOS export');
   assert.ok(project.includes('3d/physics_engine="Jolt Physics"'));
   assert.ok(project.includes('run/main_scene="res://scenes/main.tscn"'));
 });
