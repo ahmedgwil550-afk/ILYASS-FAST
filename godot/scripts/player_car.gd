@@ -1,5 +1,7 @@
 extends RigidBody3D
 
+const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
+
 const MAX_ENGINE_FORCE := 7200.0
 const MAX_BRAKE_FORCE := 9800.0
 const WHEEL_RADIUS := 0.51
