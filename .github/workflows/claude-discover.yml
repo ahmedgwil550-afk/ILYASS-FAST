@@ -1,0 +1,73 @@
+name: Claude reference dump
+on:
+  push:
+    branches: [claude/discover]
+permissions:
+  contents: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Godot 4.8 and addons
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/g /tmp/dl /tmp/x /tmp/proj /tmp/out/doc /tmp/out/ext
+          curl -sfL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g/g.zip
+          unzip -q /tmp/g/g.zip -d /tmp/g
+          for r in TokisanGames/Terrain3D effekseer/EffekseerForGodot4 Zylann/godot_voxel; do
+            echo "=== releases $r"
+            gh api "repos/$r/releases?per_page=6" --jq '.[] | "\(.tag_name) pre=\(.prerelease) :: \([.assets[] | "\(.name) (\(.size))"] | join(" | "))"'
+          done
+      - name: Fetch addons
+        shell: bash
+        run: |
+          set -uxo pipefail
+          gh release download -R TokisanGames/Terrain3D -p '*.zip' -D /tmp/dl/t3d || true
+          gh release download 1.80.7 -R effekseer/EffekseerForGodot4 -p '*.zip' -D /tmp/dl/efk || true
+          TAG=$(gh api repos/Zylann/godot_voxel/releases?per_page=20 --jq '[.[] | select([.assets[].name] | any(test("(?i)extension")))][0].tag_name')
+          echo "voxel tag $TAG"
+          gh release download "$TAG" -R Zylann/godot_voxel -p '*xtension*' -D /tmp/dl/vox || true
+          for d in t3d efk vox; do mkdir -p /tmp/x/$d; for z in /tmp/dl/$d/*.zip; do unzip -oq "$z" -d /tmp/x/$d; done; ls -la /tmp/dl/$d; done
+          find /tmp/x -maxdepth 4 -type d | head -60
+          for f in $(find /tmp/x -name '*.gdextension'); do echo "=== $f"; cat "$f"; done
+          find /tmp/x -path '*ios*' | head -40
+          du -sh /tmp/x/*
+          git clone -q --depth 1 https://github.com/effekseer/EffekseerForGodot4 /tmp/efkrepo || true
+          echo "=== sample effects"; find /tmp/efkrepo /tmp/x/efk \( -name '*.efkefc' -o -name '*.efk' -o -name '*.efkproj' \) | head -60
+          echo "=== effekseer gdscript api"; find /tmp/x/efk -name '*.gd' | head -30
+      - name: API reference
+        shell: bash
+        run: |
+          set -uxo pipefail
+          GODOT=/tmp/g/Godot_v4.8-stable_linux.x86_64
+          cat > /tmp/proj/project.godot <<'P'
+          config_version=5
+          [application]
+          config/name="ref"
+          config/features=PackedStringArray("4.8")
+          P
+          sed -i 's/^ *//' /tmp/proj/project.godot
+          for d in t3d efk vox; do A=$(find /tmp/x/$d -type d -name addons | head -1); [ -n "$A" ] && cp -r "$A" /tmp/proj/; done
+          ls /tmp/proj/addons
+          timeout 300 $GODOT --headless --editor --path /tmp/proj --quit 2>&1 | tail -15
+          timeout 300 $GODOT --headless --doctool /tmp/out/doc --no-docbase 2>&1 | tail -3
+          timeout 300 $GODOT --headless --path /tmp/proj --doctool /tmp/out/ext --gdextension-docs 2>&1 | tail -5
+          ls /tmp/out/ext /tmp/out/ext/* | head -80
+          $GODOT --headless --doctool /tmp/out/doc2 2>&1 | tail -1 || true
+      - name: Publish reference branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/out
+          mkdir -p addons-src
+          for f in $(find /tmp/x -name '*.gdextension' -o -name 'plugin.cfg' -o -name '*.gd' -path '*addons*'); do
+            mkdir -p "addons-src/$(dirname "${f#/tmp/x/}")"; cp "$f" "addons-src/${f#/tmp/x/}"; done
+          git init -q -b claude/reference
+          git config user.name "claude-ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "API reference for development (temporary branch)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" claude/reference
