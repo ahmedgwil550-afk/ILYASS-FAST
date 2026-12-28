@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ILYASS FAST</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <div id="hud" dir="ltr">
+    <div id="rank"><b id="pos">1</b><span id="of">/6</span><small id="lap">LAP 1/2</small></div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="clock"><span id="timer">0:00.00</span><button id="pauseBtn" aria-label="pause">II</button></div>
+    <div id="speedo"><b id="kmh">0</b><small>KM/H</small><div id="nbar"><i id="nfill"></i></div></div>
+    <div id="count"></div>
+    <div id="toast" dir="rtl"></div>
+    <div id="wheel"><div id="wheelArt"></div></div>
+    <button id="nitro" aria-label="nitro"><span>NITRO</span></button>
+    <button id="brake" class="pedal" aria-label="brake"></button>
+    <button id="gas" class="pedal" aria-label="gas"></button>
+  </div>
+
+  <div id="menu" class="screen">
+    <h1 dir="ltr"><span>ILYASS</span><em>FAST</em></h1>
+    <p>4 خرائط · 6 سيارات · درفت ونيترو</p>
+    <button class="primary" data-go="maps">سباق سريع</button>
+    <button data-go="champ">البطولة</button>
+    <button data-go="garage">الكراج</button>
+    <button data-go="settings">الإعدادات</button>
+    <div class="coins"><b data-coins>0</b> نقدة</div>
+  </div>
+
+  <div id="maps" class="screen panel">
+    <header><button class="back" data-go="menu">رجوع</button><h2>اختر الخريطة</h2></header>
+    <div id="mapList" class="cards"></div>
+  </div>
+
+  <div id="garage" class="screen">
+    <header><button class="back" data-go="menu">رجوع</button><div class="coins"><b data-coins>0</b> نقدة</div></header>
+    <div class="carnav" dir="ltr"><button id="prevCar">‹</button><h2 id="carName"></h2><button id="nextCar">›</button></div>
+    <aside>
+      <div id="stats"></div>
+      <div id="paints" dir="ltr"></div>
+      <button id="carAction" class="primary"></button>
+    </aside>
+  </div>
+
+  <div id="champ" class="screen panel">
+    <header><button class="back" data-go="menu">رجوع</button><h2>بطولة ILYASS</h2></header>
+    <div id="champBody"></div>
+  </div>
+
+  <div id="settings" class="screen panel">
+    <header><button class="back" data-go="menu">رجوع</button><h2>الإعدادات</h2></header>
+    <div id="settingList"></div>
+  </div>
+
+  <div id="pause" class="screen panel dim">
+    <h2>متوقف مؤقتاً</h2>
+    <button class="primary" id="resumeBtn">متابعة</button>
+    <button id="restartBtn">إعادة السباق</button>
+    <button id="quitBtn">القائمة</button>
+  </div>
+
+  <div id="results" class="screen panel dim">
+    <h2 id="resTitle"></h2>
+    <ol id="resList"></ol>
+    <p id="resPrize"></p>
+    <div class="row"><button class="primary" id="nextBtn">متابعة</button><button id="againBtn">إعادة</button></div>
+  </div>
+
+  <div id="loading"><h1 dir="ltr"><span>ILYASS</span><em>FAST</em></h1><p id="loadText">جارٍ التحميل…</p></div>
+</div>
+<script src="js/math.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/tracks.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/race.js"></script>
+<script src="js/career.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/geom.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/carmodel.js"></script>
+<script src="js/world.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
