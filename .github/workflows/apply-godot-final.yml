@@ -1,0 +1,31 @@
+name: Apply final Godot source bundle
+
+on:
+  push:
+    branches: [feat/godot-final-racing-build]
+    paths:
+      - ".github/patches/godot-final/trigger.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  apply-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Apply compressed source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .github/patches/godot-final/trigger.txt
+          cat .github/patches/godot-final/part*.txt | base64 -d > /tmp/godot-final.tar.gz
+          tar -xzf /tmp/godot-final.tar.gz -C .
+          rm -rf .github/patches/godot-final
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply final Godot 4 racing build"
+          git push origin HEAD:${{ github.ref_name }}
