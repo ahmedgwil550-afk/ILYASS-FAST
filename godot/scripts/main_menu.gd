@@ -26,9 +26,9 @@ func _build_interface() -> void:
 	gradient_panel.anchor_right = 0.5
 	gradient_panel.anchor_bottom = 0.5
 	gradient_panel.offset_left = -265
-	gradient_panel.offset_top = -255
+	gradient_panel.offset_top = -290
 	gradient_panel.offset_right = 265
-	gradient_panel.offset_bottom = 255
+	gradient_panel.offset_bottom = 290
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.045, 0.075, 0.105, 0.97)
 	panel_style.border_color = Color(0.18, 0.65, 0.88, 0.72)
@@ -56,7 +56,7 @@ func _build_interface() -> void:
 	title.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 	layout.add_child(title)
 	var car_title := Label.new()
-	car_title.text = "MERCEDES-AMG GT3  ·  RED BULL"
+	car_title.text = "CHOOSE YOUR RACE CAR"
 	car_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	car_title.add_theme_font_size_override("font_size", 13)
 	car_title.add_theme_color_override("font_color", Color(0.70, 0.78, 0.86))
