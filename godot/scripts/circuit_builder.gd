@@ -69,8 +69,8 @@ func _make_ribbon(points: Array[Vector3], half_width: float, lift: float) -> Arr
 	for i in range(count):
 		var previous: Vector3 = points[(i - 1 + count) % count]
 		var following: Vector3 = points[(i + 1) % count]
-		var tangent := (following - previous).normalized()
-		var right := tangent.cross(Vector3.UP).normalized()
+		var tangent: Vector3 = (following - previous).normalized()
+		var right: Vector3 = tangent.cross(Vector3.UP).normalized()
 		var center: Vector3 = points[i] + Vector3.UP * lift
 		vertices.append(center - right * half_width)
 		vertices.append(center + right * half_width)
@@ -153,9 +153,9 @@ func _add_edge_lines(parent: Node3D, points: Array[Vector3], road_material: Mate
 	for i in range(0, points.size(), 5):
 		var p: Vector3 = points[i]
 		var next: Vector3 = points[(i + 1) % points.size()]
-		var tangent := (next - p).normalized()
+		var tangent: Vector3 = (next - p).normalized()
 		var angle := atan2(-tangent.x, -tangent.z)
-		var right := tangent.cross(Vector3.UP).normalized()
+		var right: Vector3 = tangent.cross(Vector3.UP).normalized()
 		for side in [-1.0, 1.0]:
 			var offset := right * (ROAD_HALF_WIDTH - 0.35) * side
 			var curb := MeshInstance3D.new()
@@ -183,10 +183,10 @@ func _add_barrier_mesh(parent: Node3D, points: Array[Vector3]) -> void:
 		for i in range(count):
 			var previous: Vector3 = points[(i - 1 + count) % count]
 			var following: Vector3 = points[(i + 1) % count]
-			var tangent := (following - previous).normalized()
-			var right := tangent.cross(Vector3.UP).normalized() * side
-			var low := points[i] + right * (ROAD_HALF_WIDTH + 1.0) + Vector3.UP * ROAD_LIFT
-			var high := low + Vector3.UP * 0.62
+			var tangent: Vector3 = (following - previous).normalized()
+			var right: Vector3 = tangent.cross(Vector3.UP).normalized() * side
+			var low: Vector3 = points[i] + right * (ROAD_HALF_WIDTH + 1.0) + Vector3.UP * ROAD_LIFT
+			var high: Vector3 = low + Vector3.UP * 0.62
 			vertices.append(low)
 			vertices.append(high)
 		for i in range(count):
