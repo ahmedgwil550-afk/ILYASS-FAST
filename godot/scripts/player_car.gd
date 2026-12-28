@@ -139,17 +139,17 @@ func _create_fallback_visual() -> void:
 	for x in [-0.88, 0.88]:
 		for z in [-1.24, 1.24]:
 			var tyre_mesh := CylinderMesh.new()
-			tye_mesh.top_radius = WHEEL_RADIUS
-			tye_mesh.bottom_radius = WHEEL_RADIUS
-			tye_mesh.height = 0.25
+			tyre_mesh.top_radius = WHEEL_RADIUS
+			tyre_mesh.bottom_radius = WHEEL_RADIUS
+			tyre_mesh.height = 0.25
 			var rubber := StandardMaterial3D.new()
 			rubber.albedo_color = Color(0.018, 0.02, 0.023)
 			rubber.roughness = 0.98
-			tye_mesh.material = rubber
+			tyre_mesh.material = rubber
 			var tyre := MeshInstance3D.new()
-			tye.mesh = tyre_mesh
-			tye.position = Vector3(x, -0.025, z)
-			tye.rotation.z = PI * 0.5
+			tyre.mesh = tyre_mesh
+			tyre.position = Vector3(x, -0.025, z)
+			tyre.rotation.z = PI * 0.5
 			add_child(tyre)
 
 func _setup_suspension_rays() -> void:
@@ -320,7 +320,7 @@ func _apply_wheel_forces(_delta: float) -> void:
 		var distance := ray.global_position.distance_to(contact)
 		var suspension_length := distance - WHEEL_RADIUS
 		var compression := clampf(REST_LENGTH - suspension_length, 0.0, 0.28)
-		var offset := contact - global_position
+		var offset: Vector3 = contact - global_position
 		var contact_velocity := linear_velocity + angular_velocity.cross(offset)
 		var suspension_speed := contact_velocity.dot(normal)
 		var normal_force := clampf(SPRING_RATE * compression - DAMPING_RATE * suspension_speed, 0.0, 22000.0)
