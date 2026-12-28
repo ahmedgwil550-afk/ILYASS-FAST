@@ -30,7 +30,7 @@
   function build(id) {
     if (cache[id]) return cache[id];
     const def = list.find(t => t.id === id);
-    const P = def.points, n = P.length, dense = [];
+    const P = def.points.map(([x, y, z]) => [x * 1.22, y, z * 1.22]), n = P.length, dense = [];
     for (let i = 0; i < n; i++)
       for (let j = 0; j < 60; j++)
         dense.push(catmull(P[(i + n - 1) % n], P[i], P[(i + 1) % n], P[(i + 2) % n], j / 60));

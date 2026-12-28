@@ -8,7 +8,7 @@
     return {
       stats, x: p.x + p.rx * d, y: p.y, z: p.z + p.rz * d, h: p.h, m: p.h, v: 0, vy: 0, s: p.s, d,
       nitro: 0.35, nitroOn: false, drifting: false, air: false, airTime: 0, roll: 0, rollLeft: 0, pitch: 0, lean: 0,
-      steer: 0, braking: false, lap: 0, finish: 0, events: [],
+      steer: 0, braking: false, clutching: false, lap: 0, finish: 0, events: [],
     };
   }
 
@@ -33,25 +33,19 @@
     const vmax = vmax0 * (c.nitroOn ? 1.26 : 1);
     const throttle = c.nitroOn ? 1 : clamp(input.throttle, 0, 1);
 
-    // steering, with optional assist that keeps the car following the road
-    let steer = clamp(input.steer, -1, 1);
-    if (input.assist && c.v > 2) {
-      const p = track.at(c.s + 8 + c.v * 0.35);
-      const lane = clamp(c.d, -track.half * 0.55, track.half * 0.55);
-      const want = Math.atan2(p.x + p.rx * lane - c.x, p.z + p.rz * lane - c.z);
-      const auto = clamp(-wrapAngle(want - c.h) * 2.8, -1, 1);
-      steer = clamp(steer + auto * (1 - Math.min(1, Math.abs(steer)) * 0.8), -1, 1);
-    }
-    c.steer = lerp(c.steer, steer, Math.min(1, dt * 14));
+    // Direct steering only: no hidden lane-centering or auto-drive correction.
+    const steer = clamp(input.steer, -1, 1);
+    c.steer = lerp(c.steer, steer, Math.min(1, dt * 18));
 
     const wasDrifting = c.drifting;
-    if (!c.air && input.brake > 0.3 && Math.abs(input.steer) > 0.25 && c.v > 24) c.drifting = true;
-    if (c.drifting && (c.v < 18 || Math.abs(input.steer) < 0.12)) c.drifting = false;
+    c.clutching = !!input.clutch;
+    if (!c.air && (input.clutch || input.brake > 0.3) && Math.abs(input.steer) > 0.2 && c.v > 22) c.drifting = true;
+    if (c.drifting && (c.v < 16 || (Math.abs(input.steer) < 0.09 && !input.clutch && input.brake < 0.15))) c.drifting = false;
     if (c.drifting && !wasDrifting) c.events.push('drift');
     c.braking = input.brake > 0.3;
 
     if (!c.air) {
-      if (throttle > 0 && c.v >= -0.5) {
+      if (throttle > 0 && c.v >= -0.5 && !input.clutch) {
         const room = 1 - (c.v / vmax) ** 2;
         c.v += (15 + st.accel * 1.5) * (c.nitroOn ? 1.7 : 1) * room * throttle * dt;
       } else if (c.v > 0) c.v = Math.max(0, c.v - 7 * dt);
@@ -65,7 +59,7 @@
 
     const rate = (1.42 + st.handling * 0.088) * clamp(Math.abs(c.v) / 12, 0, 1) * (1 - 0.29 * Math.min(1, Math.abs(c.v) / vmax0));
     c.h = wrapAngle(c.h - c.steer * rate * (c.drifting ? 1.3 : 1) * (c.air ? 0.15 : 1) * Math.sign(c.v || 1) * dt);
-    const grip = c.drifting ? 2.6 : 5 + st.handling * 0.7;
+    const grip = c.drifting ? 2.15 : 5 + st.handling * 0.7;
     if (!c.air) c.m = wrapAngle(c.m + wrapAngle(c.h - c.m) * Math.min(1, grip * dt));
     c.x += Math.sin(c.m) * c.v * dt;
     c.z += Math.cos(c.m) * c.v * dt;

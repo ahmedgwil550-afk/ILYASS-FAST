@@ -25,7 +25,7 @@
   let renderer, world = null, loading = true, mode = 'menu';
   let race = null, entries = [], player = null, champRace = false, results = null;
   let time = 0, dayT = 0.7, dyn = 1, carIndex = 0, showcase = null;
-  let camH = 0, camY = 0, shake = 0, finishT = 0, lastCount = 0, goT = 0, autopilot = false;
+  let camH = 0, camY = 0, shake = 0, finishT = 0, lastCount = 0, goT = 0;
   const soft = IF.particles.create(1600), glow = IF.particles.create(700);
   const gpu = {};
 
@@ -161,7 +161,7 @@
 
   function drawSettings() {
     const s = save.settings, q = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
-    const rows = [['assist', 'مساعدة التوجيه', s.assist ? 'مفعّلة' : 'متوقفة'], ['sound', 'أصوات اللعبة', s.sound ? 'مفعّلة' : 'متوقفة'],
+    const rows = [['sound', 'أصوات اللعبة', s.sound ? 'مفعّلة' : 'متوقفة'],
       ['music', 'الموسيقى', s.music ? 'مفعّلة' : 'متوقفة'], ['quality', 'جودة الرسوميات', q[s.quality]]];
     $('settingList').innerHTML = rows.map(([k, label, v]) => `<div class="row"><span>${label}</span><button data-set="${k}">${v}</button></div>`).join('');
     for (const b of $('settingList').querySelectorAll('[data-set]'))
@@ -310,8 +310,8 @@
     for (const e of entries) {
       let inp = IDLE;
       if (started) {
-        if (!e.player || e.car.finish || autopilot) inp = IF.ai.control(e.ai, e.car, track, cars, player.car, h);
-        else inp = { steer: pad.steer, throttle: pad.throttle, brake: pad.brake, nitro: pad.nitro, assist: save.settings.assist };
+        if (!e.player || e.car.finish) inp = IF.ai.control(e.ai, e.car, track, cars, player.car, h);
+        else inp = { steer: pad.steer, throttle: pad.throttle, brake: pad.brake, clutch: pad.clutch, nitro: pad.nitro, assist: false };
       }
       e.input = inp;
       IF.physics.step(e.car, inp, track, h);
@@ -454,7 +454,7 @@
 
   function boot() {
     U.install();
-    IF.input.init({ gas: $('gas'), brake: $('brake'), nitro: $('nitro'), wheel: $('wheel'), wheelArt: $('wheelArt') });
+    IF.input.init({ gas: $('gas'), brake: $('brake'), clutch: $('clutch'), nitro: $('nitro'), wheel: $('wheel'), wheelArt: $('wheelArt') });
     try { renderer = new IF.Renderer($('view')); } catch (e) { return fail(e); }
     renderer.setQuality(save.settings.quality);
     A.set(save.settings.sound, save.settings.music);
@@ -490,7 +490,6 @@
   G.IFGame = {
     go, start: startRace,
     ready: () => !loading,
-    autopilot: v => { autopilot = v; },
     run(seconds) { for (let i = 0; i < seconds * 60 && race; i++) { step(1 / 60); time += 1 / 60; if (i % 4 === 0 || i > seconds * 60 - 40) camStep(1 / 15); } },
     draw() { renderer.render(buildFrame(1 / 30)); hud(); },
     state: () => ({ mode, results, car: player && { v: player.car.v, lap: player.car.lap, s: player.car.s, d: player.car.d, finish: player.car.finish }, pos: race && race.order.indexOf(player.car) + 1 }),
