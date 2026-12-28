@@ -119,3 +119,23 @@ test('vehicle textures use original-quality import settings and receive a source
   assert.ok(validator.includes('normal_texture'));
   assert.ok(workflow.includes('Upload vehicle texture audit'));
 });
+
+test('vehicle-specific PBR finishes and source texture maps are applied in showroom and races', () => {
+  const materials = read('godot/scripts/vehicle_materials.gd');
+  const player = read('godot/scripts/player_car.gd');
+  const race = read('godot/scripts/race_game.gd');
+  const validator = read('godot/scripts/validate_vehicle_imports.gd');
+
+  assert.ok(materials.includes('clearcoat_enabled = true'));
+  assert.ok(materials.includes('TRANSPARENCY_ALPHA_DEPTH_PRE_PASS'));
+  assert.ok(materials.includes('Used Metal_basecolor.jpeg'));
+  assert.ok(materials.includes('Used Metal_normal.jpeg'));
+  assert.ok(materials.includes('Rubber_Tile_CircularDesign_basecolor.png'));
+  assert.ok(materials.includes('Rubber_Tile_CircularDesign_normal.png'));
+  assert.ok(materials.includes('Tyre Bump Normal.jpeg'));
+  assert.ok(player.includes('VehicleMaterials.apply_to(visual, car_model_path)'));
+  assert.ok(race.includes('VehicleMaterials.apply_to(showroom_car, model_path)'));
+  assert.ok(validator.includes('has_ford_used_metal_maps'));
+  assert.ok(validator.includes('has_ford_rubber_maps'));
+  assert.ok(validator.includes('has_bugatti_tyre_normal'));
+});
