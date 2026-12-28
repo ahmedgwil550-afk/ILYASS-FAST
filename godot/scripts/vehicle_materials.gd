@@ -58,7 +58,8 @@ static func _apply_external_maps(material: StandardMaterial3D, label: String, ve
 		if "old metal" in label or "used metal" in label:
 			_set_albedo_if_missing(material, "res://assets/vehicles/ford/textures/Used Metal_basecolor.jpeg")
 			_set_normal_if_missing(material, "res://assets/vehicles/ford/textures/Used Metal_normal.jpeg")
-		if "rubber tile" in label or "rubber" in label or "tyre" in label or "tire" in label:
+		# This archive texture is a patterned rubber-floor/tile map, not a tyre sidewall map.
+		if "rubber tile" in label:
 			_set_albedo_if_missing(material, "res://assets/vehicles/ford/textures/Rubber_Tile_CircularDesign_basecolor.png")
 			_set_normal_if_missing(material, "res://assets/vehicles/ford/textures/Rubber_Tile_CircularDesign_normal.png")
 		if "logo" in label:
