@@ -35,6 +35,7 @@ var fps_sample_time := 0.0
 var fps_samples := 0
 var render_scale := 1.0
 var selected_track := "coast"
+var selected_vehicle_id := "mercedes"
 var track_lamps: Array[OmniLight3D] = []
 var finish_gate: Node3D
 
@@ -43,10 +44,11 @@ func _ready() -> void:
 	_setup_input_map()
 	_build_lighting()
 	_build_reflection_probe()
-	_build_showroom()
 	menu = MainMenu.new()
 	add_child(menu)
 	menu.start_requested.connect(_on_start_requested)
+	menu.vehicle_selected.connect(_on_vehicle_selected)
+	_build_showroom()
 
 func _setup_input_map() -> void:
 	_bind_key("accelerate", KEY_W)
@@ -175,18 +177,7 @@ func _build_showroom() -> void:
 	showroom_line.mesh = ring
 	showroom_line.position.y = -0.04
 	add_child(showroom_line)
-	var model_path := "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb"
-	if ResourceLoader.exists(model_path):
-		var packed := load(model_path) as PackedScene
-		if packed != null:
-			showroom_car = packed.instantiate() as Node3D
-			showroom_car.name = "Mercedes_AMG_GT3_Showroom"
-			showroom_car.rotation.y = PI * 0.5
-			showroom_car.position.y = 0.06
-			add_child(showroom_car)
-	else:
-		showroom_car = Node3D.new()
-		add_child(showroom_car)
+	_load_showroom_vehicle(selected_vehicle_id)
 	showroom_camera = Camera3D.new()
 	showroom_camera.current = true
 	showroom_camera.fov = 40.0
@@ -194,10 +185,42 @@ func _build_showroom() -> void:
 	showroom_camera.look_at(Vector3(0, 0.55, 0), Vector3.UP)
 	add_child(showroom_camera)
 
-func _on_start_requested(track_id: String) -> void:
+func _vehicle_model_path(vehicle_id: String) -> String:
+	match vehicle_id:
+		"bugatti":
+			return "res://assets/vehicles/bugatti/source/Bugatti.fbx"
+		"ford":
+			return "res://assets/vehicles/ford/source/FortGT.fbx"
+		_:
+			return "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb"
+
+func _load_showroom_vehicle(vehicle_id: String) -> void:
+	if showroom_car != null:
+		showroom_car.queue_free()
+		showroom_car = null
+	var model_path := _vehicle_model_path(vehicle_id)
+	if ResourceLoader.exists(model_path):
+		var packed := load(model_path) as PackedScene
+		if packed != null:
+			showroom_car = packed.instantiate() as Node3D
+			showroom_car.name = vehicle_id.to_upper() + "_Showroom"
+			showroom_car.rotation.y = PI * 0.5 if vehicle_id == "mercedes" else PI
+			showroom_car.position.y = 0.06
+			add_child(showroom_car)
+	if showroom_car == null:
+		showroom_car = Node3D.new()
+		add_child(showroom_car)
+
+func _on_vehicle_selected(vehicle_id: String) -> void:
+	selected_vehicle_id = vehicle_id
+	if not race_started:
+		_load_showroom_vehicle(selected_vehicle_id)
+
+func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	if race_started:
 		return
 	selected_track = track_id
+	selected_vehicle_id = vehicle_id
 	_apply_track_theme(selected_track)
 	if menu != null:
 		menu.queue_free()
@@ -248,8 +271,8 @@ func _spawn_cars() -> void:
 	var tangent := (points[1] - points[count - 1]).normalized()
 	var right := tangent.cross(Vector3.UP).normalized()
 	player = PlayerCar.new()
-	player.name = "Player_Mercedes_AMG_GT3"
-	player.configure(points, false, selected_track)
+	player.name = "Player_" + selected_vehicle_id.to_upper()
+	player.configure(points, false, selected_track, _vehicle_model_path(selected_vehicle_id))
 	add_child(player)
 	player.global_position = points[0] + right * 2.8 + Vector3(0, 0.68, 0)
 	player.look_at(player.global_position + tangent, Vector3.UP)
@@ -258,7 +281,7 @@ func _spawn_cars() -> void:
 		var rival := PlayerCar.new()
 		rival.name = "Rival_GT3_%d" % (i + 1)
 		var start_index := posmod(count - int(start_offsets[i].y), count)
-		rival.configure(points, true, selected_track)
+		rival.configure(points, true, selected_track, _vehicle_model_path(selected_vehicle_id))
 		rival.ai_progress = start_index
 		add_child(rival)
 		var p: Vector3 = points[start_index]
