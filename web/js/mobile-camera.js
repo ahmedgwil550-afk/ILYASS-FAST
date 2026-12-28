@@ -2,7 +2,7 @@
   const IF = G.IF || (G.IF = {});
   const { clamp, wrapAngle } = IF.math;
   const STORAGE_KEY = 'ilyass-fast-camera-view';
-  const MODES = { chase: 'خلفية', cockpit: 'قمرة' };
+  const MODES = { chase: 'خلفي', cockpit: 'قمرة' };
   let view = 'chase';
   let heading = null;
   let lastFrameTime = null;
