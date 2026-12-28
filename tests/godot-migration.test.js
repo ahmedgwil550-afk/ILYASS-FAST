@@ -121,6 +121,7 @@ test('vehicle textures use original-quality import settings and receive a source
 });
 
 test('vehicle-specific PBR finishes and source texture maps are applied in showroom and races', () => {
+  const project = read('godot/project.godot');
   const materials = read('godot/scripts/vehicle_materials.gd');
   const player = read('godot/scripts/player_car.gd');
   const race = read('godot/scripts/race_game.gd');
