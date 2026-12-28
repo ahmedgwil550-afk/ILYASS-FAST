@@ -67,11 +67,18 @@ test('race gameplay includes lap timing, AI rivals, lights and adaptive 3D scale
   assert.ok(game.includes('_update_dynamic_resolution'));
 });
 
-test('touch controls expose steering, clutch, boost, handbrake and finish UI', () => {
+test('mobile HUD uses compact transparent clutch, gear and bottle-nitro controls', () => {
   const ui = read('godot/scripts/touch_controls.gd');
-  for (const token of ['Virtual_Steering_Wheel', 'CLUTCH', 'BOOST', 'HANDBRAKE', 'RACE COMPLETE', 'camera_toggle_requested', 'pause_requested']) {
+  const player = read('godot/scripts/player_car.gd');
+  const race = read('godot/scripts/race_game.gd');
+  for (const token of ['Virtual_Steering_Wheel', 'CLUTCH', 'NITRO', 'BottleIcon', 'HANDBRAKE', 'gear_up_requested', 'gear_down_requested', 'RACE COMPLETE', 'camera_toggle_requested', 'pause_requested']) {
     assert.ok(ui.includes(token), `${token} exists`);
   }
+  assert.ok(ui.includes('Color(0.08, 0.16, 0.23, 0.34)'), 'nitro button is translucent');
+  assert.ok(ui.includes('Vector2(58, 58)'), 'clutch button is compact');
+  assert.ok(player.includes('func shift_gear(direction: int)'));
+  assert.ok(race.includes('controls.gear_up_requested.connect(_shift_gear_up)'));
+  assert.ok(race.includes('controls.gear_down_requested.connect(_shift_gear_down)'));
 });
 
 test('vehicle download scripts use the exact Mercedes release asset name', () => {
@@ -120,18 +127,21 @@ test('vehicle textures use original-quality import settings and receive a source
   assert.ok(workflow.includes('Upload vehicle texture audit'));
 });
 
-test('vehicle-specific PBR finishes and source texture maps are applied in showroom and races', () => {
-  const project = read('godot/project.godot');
+test('Godot PBR vehicle materials are applied and the iOS IPA exports the Godot project', () => {
+  const projectSettings = read('godot/project.godot');
   const materials = read('godot/scripts/vehicle_materials.gd');
   const player = read('godot/scripts/player_car.gd');
   const race = read('godot/scripts/race_game.gd');
   const validator = read('godot/scripts/validate_vehicle_imports.gd');
+  const preset = read('godot/export_presets.cfg');
+  const build = read('scripts/build_ipa.sh');
+  const workflow = read('.github/workflows/build-ipa.yml');
 
   assert.ok(materials.includes('clearcoat_enabled = true'));
   assert.ok(materials.includes('TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC'));
   assert.ok(materials.includes('material.metallic = 0.18'));
-  assert.ok(project.includes('textures/default_filters/texture_filter=3'));
-  assert.ok(project.includes('textures/default_filters/anisotropic_filtering_level=3'));
+  assert.ok(projectSettings.includes('textures/default_filters/texture_filter=3'));
+  assert.ok(projectSettings.includes('textures/default_filters/anisotropic_filtering_level=3'));
   assert.ok(materials.includes('TRANSPARENCY_ALPHA_DEPTH_PRE_PASS'));
   assert.ok(materials.includes('Used Metal_basecolor.jpeg'));
   assert.ok(materials.includes('Used Metal_normal.jpeg'));
@@ -143,4 +153,10 @@ test('vehicle-specific PBR finishes and source texture maps are applied in showr
   assert.ok(validator.includes('has_ford_used_metal_maps'));
   assert.ok(validator.includes('has_ford_rubber_maps'));
   assert.ok(validator.includes('has_bugatti_tyre_normal'));
+  assert.ok(preset.includes('platform="iOS"'));
+  assert.ok(preset.includes('application/bundle_identifier="com.ilyassfast.racing"'));
+  assert.ok(build.includes('scripts/fetch_vehicle_assets.sh'));
+  assert.ok(build.includes('--export-release "iOS"'));
+  assert.ok(!build.includes('swiftc'));
+  assert.ok(workflow.includes('Godot_v4.8-stable_export_templates.tpz'));
 });
