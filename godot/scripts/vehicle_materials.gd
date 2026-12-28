@@ -1,5 +1,4 @@
 extends RefCounted
-class_name VehicleMaterials
 
 static func _load_texture(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
@@ -19,7 +18,7 @@ static func _set_normal_if_missing(material: StandardMaterial3D, path: String) -
 			material.normal_texture = texture
 			material.normal_enabled = true
 
-static func _apply_finish(material: StandardMaterial3D, label: String, vehicle_id: String) -> void:
+static func _apply_finish(material: StandardMaterial3D, label: String) -> void:
 	if "paint" in label or "body" in label or "livery" in label or "exterior" in label:
 		material.metallic = maxf(material.metallic, 0.72)
 		material.roughness = minf(material.roughness, 0.24)
@@ -89,5 +88,5 @@ static func apply_to(root: Node3D, model_path: String) -> void:
 			if label.is_empty():
 				label = mesh_instance.mesh.surface_get_name(surface_index).to_lower()
 			_apply_external_maps(material, label, vehicle_id)
-			_apply_finish(material, label, vehicle_id)
+			_apply_finish(material, label)
 			mesh_instance.set_surface_override_material(surface_index, material)
