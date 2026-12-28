@@ -2,9 +2,9 @@ name: Godot 4 validation
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install Node.js for legacy regression suite
@@ -28,9 +28,9 @@ jobs:
             -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
           chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
-      - name: Download FBX vehicle source assets from the Mercedes release
+      - name: Download all three vehicle source assets from the Mercedes release
         run: bash scripts/fetch_vehicle_assets.sh
       - name: Import GLB and FBX assets and parse GDScript
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit
-      - name: Verify all three imported vehicle scenes
+      - name: Verify all three imported vehicle scenes contain renderable meshes
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
