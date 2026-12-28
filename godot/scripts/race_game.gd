@@ -305,8 +305,8 @@ func _build_camera() -> void:
 func _build_trackside_lighting() -> void:
 	for i in range(14):
 		var p: Vector3 = track_data.points[posmod(i * 15, track_data.points.size())]
-		var tangent := (track_data.points[posmod(i * 15 + 1, track_data.points.size())] - p).normalized()
-		var right := tangent.cross(Vector3.UP).normalized()
+		var tangent: Vector3 = (track_data.points[posmod(i * 15 + 1, track_data.points.size())] - p).normalized()
+		var right: Vector3 = tangent.cross(Vector3.UP).normalized()
 		var pole := MeshInstance3D.new()
 		var pole_mesh := CylinderMesh.new()
 		pole_mesh.top_radius = 0.12

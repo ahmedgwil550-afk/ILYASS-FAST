@@ -7,6 +7,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$VEHICLES/bugatti" "$VEHICLES/ford"
 
+# Download the Mercedes GLB archive from the same release.
+curl -L --fail --retry 3 \
+  "https://github.com/ahmedgwil550-afk/ILYASS-FAST/releases/download/Mercedes/mercedes-amg-gt3-red-bull.zip" \
+  -o "$TMP/mercedes.zip"
+mkdir -p "$TMP/mercedes"
+unzip -oq "$TMP/mercedes.zip" -d "$TMP/mercedes"
+MERCEDES_GLB="$(find "$TMP/mercedes" -type f -iname '*.glb' -print -quit)"
+if [[ -z "$MERCEDES_GLB" ]]; then
+  echo "Mercedes archive did not contain a GLB model." >&2
+  exit 1
+fi
+cp "$MERCEDES_GLB" "$VEHICLES/mercedes_benz_amg_gt3_red_bull.glb"
+
 curl -L --fail --retry 3 \
   "https://github.com/ahmedgwil550-afk/ILYASS-FAST/releases/download/Mercedes/bugatti-veyron-racing-car-unityunreal.zip" \
   -o "$TMP/bugatti.zip"
