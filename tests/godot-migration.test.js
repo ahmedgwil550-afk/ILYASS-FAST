@@ -95,6 +95,7 @@ test('Godot source contains no known parser regressions and CI fails on script e
   assert.ok(car.includes('var offset: Vector3 = contact - global_position'));
   assert.ok(!car.includes('tye_mesh') && !car.includes('tye.'));
   assert.ok(circuit.includes('var low: Vector3 =') && circuit.includes('var high: Vector3 ='));
+  assert.ok(circuit.includes('var offset: Vector3 ='));
   assert.ok(race.includes('var right: Vector3 = tangent.cross(Vector3.UP).normalized()'));
   assert.ok(!environment.includes('ConeMesh.new()'));
   assert.ok(environment.includes('CylinderMesh.new()'));
