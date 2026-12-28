@@ -12,7 +12,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Godot 4.8 and addons
-        shell: bash
+        shell: bash --noprofile --norc {0}
         run: |
           set -uo pipefail
           mkdir -p /tmp/g /tmp/dl /tmp/x /tmp/proj /tmp/out/doc /tmp/out/ext
@@ -23,26 +23,26 @@ jobs:
             gh api "repos/$r/releases?per_page=6" --jq '.[] | "\(.tag_name) pre=\(.prerelease) :: \([.assets[] | "\(.name) (\(.size))"] | join(" | "))"'
           done
       - name: Fetch addons
-        shell: bash
+        shell: bash --noprofile --norc {0}
         run: |
-          set -uxo pipefail
+          set -ux
           gh release download -R TokisanGames/Terrain3D -p '*.zip' -D /tmp/dl/t3d || true
           gh release download 1.80.7 -R effekseer/EffekseerForGodot4 -p '*.zip' -D /tmp/dl/efk || true
           TAG=$(gh api repos/Zylann/godot_voxel/releases?per_page=20 --jq '[.[] | select([.assets[].name] | any(test("(?i)extension")))][0].tag_name')
           echo "voxel tag $TAG"
           gh release download "$TAG" -R Zylann/godot_voxel -p '*xtension*' -D /tmp/dl/vox || true
           for d in t3d efk vox; do mkdir -p /tmp/x/$d; for z in /tmp/dl/$d/*.zip; do unzip -oq "$z" -d /tmp/x/$d; done; ls -la /tmp/dl/$d; done
-          find /tmp/x -maxdepth 4 -type d | head -60
+          find /tmp/x -maxdepth 4 -type d | head -60 || true || true
           for f in $(find /tmp/x -name '*.gdextension'); do echo "=== $f"; cat "$f"; done
-          find /tmp/x -path '*ios*' | head -40
+          find /tmp/x -path '*ios*' | head -40 || true
           du -sh /tmp/x/*
           git clone -q --depth 1 https://github.com/effekseer/EffekseerForGodot4 /tmp/efkrepo || true
-          echo "=== sample effects"; find /tmp/efkrepo /tmp/x/efk \( -name '*.efkefc' -o -name '*.efk' -o -name '*.efkproj' \) | head -60
-          echo "=== effekseer gdscript api"; find /tmp/x/efk -name '*.gd' | head -30
+          echo "=== sample effects"; find /tmp/efkrepo /tmp/x/efk \( -name '*.efkefc' -o -name '*.efk' -o -name '*.efkproj' \) | head -60 || true || true
+          echo "=== effekseer gdscript api"; find /tmp/x/efk -name '*.gd' || true; find /tmp/efkrepo/Demo -maxdepth 3 -type d; mkdir -p /tmp/out; cp -r /tmp/efkrepo/Demo/effects /tmp/out/efk-demo-effects; du -sh /tmp/out/efk-demo-effects; ls /tmp/efkrepo; head -30 /tmp/efkrepo/LICENSE
       - name: API reference
-        shell: bash
+        shell: bash --noprofile --norc {0}
         run: |
-          set -uxo pipefail
+          set -ux
           GODOT=/tmp/g/Godot_v4.8-stable_linux.x86_64
           cat > /tmp/proj/project.godot <<'P'
           config_version=5
@@ -56,10 +56,10 @@ jobs:
           timeout 300 $GODOT --headless --editor --path /tmp/proj --quit 2>&1 | tail -15
           timeout 300 $GODOT --headless --doctool /tmp/out/doc --no-docbase 2>&1 | tail -3
           timeout 300 $GODOT --headless --path /tmp/proj --doctool /tmp/out/ext --gdextension-docs 2>&1 | tail -5
-          ls /tmp/out/ext /tmp/out/ext/* | head -80
+          ls /tmp/out/ext /tmp/out/ext/* | head -80 || true
           $GODOT --headless --doctool /tmp/out/doc2 2>&1 | tail -1 || true
       - name: Publish reference branch
-        shell: bash
+        shell: bash --noprofile --norc {0}
         run: |
           set -euo pipefail
           cd /tmp/out
