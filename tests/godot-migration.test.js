@@ -161,3 +161,17 @@ test('Godot PBR vehicle materials are applied and the iOS IPA exports the Godot 
   assert.ok(!build.includes('swiftc'));
   assert.ok(workflow.includes('Godot_v4.8-stable_export_templates.tpz'));
 });
+
+test('IPA builder has valid shell structure, checks ETC2 ASTC, and outputs both packages', () => {
+  const project = read('godot/project.godot');
+  const build = read('scripts/build_ipa.sh');
+  const workflow = read('.github/workflows/build-ipa.yml');
+
+  assert.ok(project.includes('textures/vram_compression/import_etc2_astc=true'));
+  assert.ok(build.includes("grep -Fqx 'textures/vram_compression/import_etc2_astc=true'"));
+  assert.ok(build.includes('xcodebuild -list -json'));
+  assert.ok(!build.includes("awk '/Schemes:/"));
+  assert.ok(build.includes('ILYASS-FAST.ipa'));
+  assert.ok(build.includes('ILYASS-FAST-Godot-iOS.zip'));
+  assert.ok(workflow.includes('run: bash -n scripts/build_ipa.sh'));
+});
