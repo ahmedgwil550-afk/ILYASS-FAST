@@ -26,7 +26,10 @@
     const steerAt = e => {
       const r = els.wheel.getBoundingClientRect();
       const c = local(r.left + r.width / 2, r.top + r.height / 2), p = local(e.clientX, e.clientY);
-      wheelVal = clamp((p[0] - c[0]) / (els.wheel.offsetWidth * 0.36), -1, 1);
+      const raw = clamp((p[0] - c[0]) / (els.wheel.offsetWidth * 0.34), -1, 1);
+      const magnitude = Math.abs(raw);
+      const deadZone = 0.025;
+      wheelVal = magnitude <= deadZone ? 0 : Math.sign(raw) * Math.pow((magnitude - deadZone) / (1 - deadZone), 0.95);
     };
     els.wheel.addEventListener('pointerdown', e => { e.preventDefault(); wheelId = e.pointerId; els.wheel.setPointerCapture(e.pointerId); steerAt(e); });
     els.wheel.addEventListener('pointermove', e => { if (e.pointerId === wheelId) steerAt(e); });
@@ -42,7 +45,7 @@
       state.throttle = gas || keys.ArrowUp ? 1 : 0;
       state.brake = brk || keys.ArrowDown ? 1 : 0;
       state.nitro = nos || !!keys[' '];
-      wheelShown += ((kx || wheelVal) - wheelShown) * Math.min(1, dt * 16);
+      wheelShown += ((kx || wheelVal) - wheelShown) * Math.min(1, dt * 18);
       els.wheelArt.style.transform = `rotate(${wheelShown * 105}deg)`;
     };
     state.reset = () => { gas = brk = nos = false; wheelVal = 0; for (const k in keys) keys[k] = false; };
