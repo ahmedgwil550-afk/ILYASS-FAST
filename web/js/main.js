@@ -472,6 +472,13 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); A.suspend(); persist(); } });
     document.addEventListener('contextmenu', e => e.preventDefault());
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); G.location.reload(); });
+    // a hosted preview reloads when a new version is published: hand the progress over
+    const hot = G.claude && G.claude.hot;
+    if (hot) {
+      if (hot.snapshot) hot.snapshot(() => ({ save: JSON.stringify(save) }));
+      const carry = data => { if (data && data.save) { save = IF.career.parse(data.save); persist(); coins(); } };
+      if (hot.ready) hot.ready(carry); else carry(hot.data);
+    }
     resize();
     loadTrack('atlas', () => {
       go('menu');
