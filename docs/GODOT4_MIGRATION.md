@@ -68,3 +68,8 @@ These values are design limits, not measured GPU costs. The runtime controller u
 ## Validation
 
 GitHub Actions downloads Godot 4.8 stable, imports the project in headless editor mode, and runs the Node regression suite. This validates parsing/import; it does not prove that vehicle handling, wheel placement, touch hit areas, render quality, thermal behavior, or frame time are correct on a physical phone.
+
+
+## Final source bundle
+
+The current branch includes all four selected circuit definitions, the actual supplied Mercedes GLB path, touch HUD, custom vehicle simulation and per-theme scenery. The working-tree checks assert the binary model's GLB header and minimum size. The ZIP package contains the GLB asset. Platform export templates/signing and physical-device profiling are intentionally not represented as complete.
