@@ -55,7 +55,7 @@ func _setup_chassis() -> void:
 	var physics_material := PhysicsMaterial.new()
 	physics_material.friction = 1.25
 	physics_material.bounce = 0.0
-	collision.physics_material_override = physics_material
+	physics_material_override = physics_material
 	add_child(collision)
 
 func _setup_visual() -> void:
@@ -294,8 +294,8 @@ func _apply_wheel_forces(_delta: float) -> void:
 		var wheel_forward := -global_transform.basis.z
 		var wheel_right := global_transform.basis.x
 		if is_front:
-			wheel_forward = wheel_forward.rotated(Vector3.UP, steering_angle)
-			wheel_right = wheel_right.rotated(Vector3.UP, steering_angle)
+			wheel_forward = wheel_forward.rotated(Vector3.UP, -steering_angle)
+			wheel_right = wheel_right.rotated(Vector3.UP, -steering_angle)
 		wheel_forward = (wheel_forward - normal * wheel_forward.dot(normal)).normalized()
 		wheel_right = (wheel_right - normal * wheel_right.dot(normal)).normalized()
 		var lateral_speed := contact_velocity.dot(wheel_right)
