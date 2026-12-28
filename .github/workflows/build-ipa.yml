@@ -39,11 +39,18 @@ jobs:
           curl -fL --retry 3 \
             "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" \
             -o "$RUNNER_TEMP/godot-templates.tpz"
-          unzip -q "$RUNNER_TEMP/godot-templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$RUNNER_TEMP/godot-template"
+          TEMPLATE_LIST="$(unzip -Z1 "$RUNNER_TEMP/godot-templates.tpz")"
+          IOS_ENTRY="$(printf '%s\n' "$TEMPLATE_LIST" | awk '/(^|\/)ios\.zip$/ { print; exit }')"
+          VERSION_ENTRY="$(printf '%s\n' "$TEMPLATE_LIST" | awk '/(^|\/)version\.txt$/ { print; exit }')"
+          test -n "$IOS_ENTRY" || { echo "::error::iOS export template is missing from the Godot template archive."; exit 1; }
+          test -n "$VERSION_ENTRY" || { echo "::error::Godot export template version.txt is missing from the archive."; exit 1; }
+          unzip -p "$RUNNER_TEMP/godot-templates.tpz" "$IOS_ENTRY" > "$RUNNER_TEMP/godot-template/ios.zip"
+          unzip -p "$RUNNER_TEMP/godot-templates.tpz" "$VERSION_ENTRY" > "$RUNNER_TEMP/godot-template/version.txt"
           TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           mkdir -p "$TEMPLATE_DIR"
-          cp "$RUNNER_TEMP/godot-template/templates/ios.zip" "$TEMPLATE_DIR/ios.zip"
-          cp "$RUNNER_TEMP/godot-template/templates/version.txt" "$TEMPLATE_DIR/version.txt"
+          cp "$RUNNER_TEMP/godot-template/ios.zip" "$TEMPLATE_DIR/ios.zip"
+          cp "$RUNNER_TEMP/godot-template/version.txt" "$TEMPLATE_DIR/version.txt"
+          echo "Installed Godot iOS export template version: $(cat "$TEMPLATE_DIR/version.txt")"
 
       - name: Build unsigned IPA from the Godot project
         run: bash scripts/build_ipa.sh
