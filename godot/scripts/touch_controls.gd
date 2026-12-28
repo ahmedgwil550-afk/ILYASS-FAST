@@ -114,6 +114,7 @@ func _build_ui() -> void:
 	_add_hold_button(root, "BRAKE", "brake", Vector2(-190, -112), Vector2(68, 92), Color(0.75, 0.28, 0.24))
 	_add_hold_button(root, "GAS", "accelerate", Vector2(-94, -132), Vector2(70, 112), Color(0.22, 0.72, 0.42))
 	_add_hold_button(root, "CLUTCH", "clutch", Vector2(-274, -78), Vector2(58, 58), Color(0.42, 0.58, 0.78))
+	_add_hold_button(root, "HANDBRAKE", "handbrake", Vector2(178, -174), Vector2(72, 48), Color(0.72, 0.42, 0.24))
 	_add_action_button(root, "+", Vector2(-274, -142), Vector2(58, 52), func(): gear_up_requested.emit())
 	_add_action_button(root, "−", Vector2(-274, -202), Vector2(58, 52), func(): gear_down_requested.emit())
 
