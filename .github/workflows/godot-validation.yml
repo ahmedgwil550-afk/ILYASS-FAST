@@ -33,8 +33,4 @@ jobs:
       - name: Import GLB and FBX assets and parse GDScript
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit
       - name: Verify all three imported vehicle scenes
-        run: |
-          test -f godot/assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb
-          test -f godot/assets/vehicles/bugatti/source/Bugatti.fbx
-          test -f godot/assets/vehicles/ford/source/FortGT.fbx
-          echo "GLB + both FBX source models are present for Godot import."
+        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
