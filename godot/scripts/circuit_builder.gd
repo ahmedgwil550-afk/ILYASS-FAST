@@ -157,7 +157,7 @@ func _add_edge_lines(parent: Node3D, points: Array[Vector3], road_material: Mate
 		var angle := atan2(-tangent.x, -tangent.z)
 		var right: Vector3 = tangent.cross(Vector3.UP).normalized()
 		for side in [-1.0, 1.0]:
-			var offset := right * (ROAD_HALF_WIDTH - 0.35) * side
+			var offset: Vector3 = right * (ROAD_HALF_WIDTH - 0.35) * side
 			var curb := MeshInstance3D.new()
 			curb.mesh = curb_mesh
 			curb.material_override = curb_material if (i / 5) % 2 == 0 else edge_material
