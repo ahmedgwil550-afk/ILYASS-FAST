@@ -30,6 +30,10 @@ jobs:
           chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
       - name: Download all three vehicle source assets from the Mercedes release
         run: bash scripts/fetch_vehicle_assets.sh
+      - name: Audit original vehicle textures and build contact sheet
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 scripts/audit_vehicle_textures.py
       - name: Import GLB and FBX assets and fail on GDScript errors
         shell: bash
         run: |
@@ -43,3 +47,11 @@ jobs:
           rm -f "$GODOT_LOG"
       - name: Verify all three imported vehicle scenes contain renderable meshes
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
+      - name: Upload vehicle texture audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-texture-audit
+          path: build/vehicle-texture-audit/
+          retention-days: 7
+          if-no-files-found: warn
