@@ -1,6 +1,5 @@
 extends RigidBody3D
 
-const CAR_MODEL := "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb"
 const MAX_ENGINE_FORCE := 7200.0
 const MAX_BRAKE_FORCE := 9800.0
 const WHEEL_RADIUS := 0.51
@@ -16,6 +15,7 @@ const FINAL_DRIVE := 3.55
 var is_ai := false
 var track_points: Array[Vector3] = []
 var track_theme := "coast"
+var car_model_path := "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb"
 var steering_input := 0.0
 var throttle_input := 0.0
 var brake_input := 0.0
@@ -36,10 +36,11 @@ var ai_tick := 0.0
 var last_speed := 0.0
 var wheel_spin := 0.0
 
-func configure(points: Array[Vector3], ai_mode: bool = false, theme: String = "coast") -> void:
+func configure(points: Array[Vector3], ai_mode: bool = false, theme: String = "coast", model_path: String = "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb") -> void:
 	track_points = points
 	is_ai = ai_mode
 	track_theme = theme
+	car_model_path = model_path
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -69,22 +70,24 @@ func _setup_chassis() -> void:
 	add_child(collision)
 
 func _setup_visual() -> void:
-	if not ResourceLoader.exists(CAR_MODEL):
-		push_warning("Mercedes GLB missing. Install the supplied model at " + CAR_MODEL)
+	if not ResourceLoader.exists(car_model_path):
+		push_warning("Vehicle model missing: " + car_model_path)
 		_create_fallback_visual()
 		return
-	var packed := load(CAR_MODEL) as PackedScene
+	var packed := load(car_model_path) as PackedScene
 	if packed == null:
-		push_error("Godot could not import the Mercedes GLB. Using placeholder geometry.")
+		push_error("Godot could not import vehicle model: " + car_model_path)
 		_create_fallback_visual()
 		return
 	var visual := packed.instantiate() as Node3D
-	visual.name = "Mercedes_AMG_GT3_Red_Bull"
-	# The GLB is longitudinal on +X; rotate it to Godot's -Z forward axis.
-	visual.rotation.y = PI * 0.5
+	visual.name = "Vehicle_Model"
+	# The Mercedes GLB uses +X as its longitudinal axis; the supplied FBX
+	# models use the common +Z forward convention and are turned toward -Z.
+	visual.rotation.y = PI * 0.5 if car_model_path.ends_with(".glb") else PI
 	visual.position = Vector3(0.0, -0.39, 0.0)
 	add_child(visual)
-	_setup_visual_wheel_pivots(visual)
+	if car_model_path.ends_with(".glb"):
+		_setup_visual_wheel_pivots(visual)
 
 func _setup_visual_wheel_pivots(visual: Node3D) -> void:
 	# Wheel pivots are authored in the GLB's pre-rotated coordinate frame.
