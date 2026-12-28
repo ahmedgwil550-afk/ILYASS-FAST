@@ -5,6 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ILYASS FAST</title>
 <link rel="stylesheet" href="style.css">
+
+<style>
+/* Mobile HUD: aligned hit areas, consistent gaps and safe-area spacing. */
+#clock { gap: 1.5cqh; }
+#cameraBtn { min-width: 16cqh; height: 10.5cqh; padding: 0 2cqh; border-radius: 10px; background: #101722d9; border: 1px solid #ffffff55; font-size: 3.4cqh; font-weight: 800; white-space: nowrap; pointer-events: auto; }
+#pauseBtn { width: 10.5cqh; height: 10.5cqh; min-width: 0; flex: 0 0 10.5cqh; }
+#wheel { left: calc(12px + var(--l)); bottom: calc(8px + var(--b)); width: 37cqh; height: 37cqh; z-index: 4; touch-action: none; }
+#wheelArt { touch-action: none; }
+.pedal { bottom: calc(8px + var(--b)); z-index: 4; touch-action: none; }
+#gas { right: calc(18px + var(--r)); width: 16cqh; height: 31cqh; }
+#brake { right: calc(18px + var(--r) + 18.4cqh); width: 21cqh; height: 23.1cqh; }
+#nitro { right: calc(18px + var(--r) + 18.5cqh); bottom: calc(35.5cqh + var(--b)); width: 15cqh; height: 15cqh; display: grid; place-items: center; z-index: 4; }
+#speedo b { font-size: 9cqh; }
+#speedo small { display: block; margin-top: .3cqh; font-size: 2.5cqh; letter-spacing: .18em; opacity: .88; }
+#nbar { width: 29cqh; }
+#cockpitInterior { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+#hud.cockpit-view #cockpitInterior { display: block; }
+.cockpit-pillar { position: absolute; top: 0; bottom: 14cqh; width: 7cqh; background: linear-gradient(90deg, #06080deF, #11151dc9 55%, transparent); }
+.cockpit-pillar-left { left: 0; transform: skewY(-8deg); transform-origin: top left; }
+.cockpit-pillar-right { right: 0; transform: scaleX(-1) skewY(-8deg); transform-origin: top right; }
+.cockpit-dashboard { position: absolute; left: 0; right: 0; bottom: 0; height: 19cqh; display: flex; align-items: flex-start; justify-content: center; gap: 4cqh; padding-top: 2.2cqh; background: linear-gradient(180deg, #111821d9 0%, #080b11f5 28%, #030407 100%); border-top: 1px solid #b9c5d455; box-shadow: 0 -1.2cqh 3cqh #000b, inset 0 1px 0 #ffffff22; }
+.cockpit-vent { width: 14cqh; height: 3.2cqh; border-radius: 1cqh; border: 1px solid #8c98a366; background: repeating-linear-gradient(0deg, #323a45 0 1px, #080b10 1px 3px); box-shadow: inset 0 1px 4px #000; }
+.cockpit-console { width: 25cqh; height: 10cqh; margin-top: -0.5cqh; border-radius: 1.2cqh; border: 1px solid #75839466; background: linear-gradient(145deg, #1b2531, #080b10 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7cqh; box-shadow: 0 .5cqh 1.5cqh #000b, inset 0 1px #ffffff22; font: 800 2.8cqh/1 Arial,sans-serif; letter-spacing: .08em; color: #e8edf4; }
+.cockpit-console b { color: #ffad43; }
+.cockpit-console i { display: block; width: 65%; height: 1px; background: linear-gradient(90deg, transparent, #ffad43, transparent); }
+.cockpit-console small { color: #8292a5; font-size: 1.6cqh; letter-spacing: .18em; }
+#hud.cockpit-view #wheel { left: calc(12px + var(--l)); bottom: calc(5cqh + var(--b)); width: 33cqh; height: 33cqh; }
+#hud.cockpit-view #gas, #hud.cockpit-view #brake, #hud.cockpit-view #nitro { z-index: 5; }
+@media (max-height: 330px) {
+  #wheel { width: 34cqh; height: 34cqh; }
+  #gas { width: 14cqh; height: 27cqh; }
+  #brake { width: 18.5cqh; height: 20.3cqh; right: calc(18px + var(--r) + 16.2cqh); }
+  #nitro { width: 13cqh; height: 13cqh; right: calc(18px + var(--r) + 16.5cqh); bottom: calc(31cqh + var(--b)); }
+}
+</style>
+
 </head>
 <body>
 <div id="app">
@@ -13,9 +49,18 @@
   <div id="hud" dir="ltr">
     <div id="rank"><b id="pos">1</b><span id="of">/6</span><small id="lap">LAP 1/2</small></div>
     <canvas id="minimap" width="220" height="220"></canvas>
-    <div id="clock"><span id="timer">0:00.00</span><button id="pauseBtn" aria-label="pause">II</button></div>
+    <div id="clock"><span id="timer">0:00.00</span><button id="cameraBtn" aria-label="تبديل منظور الكاميرا" aria-pressed="false">خلفية</button><button id="pauseBtn" aria-label="pause">II</button></div>
     <div id="speedo"><b id="kmh">0</b><small>KM/H</small><div id="nbar"><i id="nfill"></i></div></div>
     <div id="count"></div>
+    <div id="cockpitInterior" aria-hidden="true">
+      <div class="cockpit-pillar cockpit-pillar-left"></div>
+      <div class="cockpit-pillar cockpit-pillar-right"></div>
+      <div class="cockpit-dashboard">
+        <div class="cockpit-vent"></div>
+        <div class="cockpit-console"><span>ILYASS <b>FAST</b></span><i></i><small>SPORT DRIVE</small></div>
+        <div class="cockpit-vent"></div>
+      </div>
+    </div>
     <div id="toast" dir="rtl"></div>
     <div id="wheel"><div id="wheelArt"></div></div>
     <button id="nitro" aria-label="nitro"><span>NITRO</span></button>
@@ -93,5 +138,6 @@
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
+<script src="js/mobile-camera.js"></script>
 </body>
 </html>

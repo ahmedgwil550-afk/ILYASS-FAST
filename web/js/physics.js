@@ -42,7 +42,7 @@
       const auto = clamp(-wrapAngle(want - c.h) * 2.8, -1, 1);
       steer = clamp(steer + auto * (1 - Math.min(1, Math.abs(steer)) * 0.8), -1, 1);
     }
-    c.steer = lerp(c.steer, steer, Math.min(1, dt * 12));
+    c.steer = lerp(c.steer, steer, Math.min(1, dt * 14));
 
     const wasDrifting = c.drifting;
     if (!c.air && input.brake > 0.3 && Math.abs(input.steer) > 0.25 && c.v > 24) c.drifting = true;
@@ -63,7 +63,7 @@
       if (Math.abs(c.d) > track.half) c.v -= c.v * 0.35 * dt;
     }
 
-    const rate = (1.35 + st.handling * 0.085) * clamp(Math.abs(c.v) / 12, 0, 1) * (1 - 0.3 * Math.min(1, Math.abs(c.v) / vmax0));
+    const rate = (1.42 + st.handling * 0.088) * clamp(Math.abs(c.v) / 12, 0, 1) * (1 - 0.29 * Math.min(1, Math.abs(c.v) / vmax0));
     c.h = wrapAngle(c.h - c.steer * rate * (c.drifting ? 1.3 : 1) * (c.air ? 0.15 : 1) * Math.sign(c.v || 1) * dt);
     const grip = c.drifting ? 2.6 : 5 + st.handling * 0.7;
     if (!c.air) c.m = wrapAngle(c.m + wrapAngle(c.h - c.m) * Math.min(1, grip * dt));
