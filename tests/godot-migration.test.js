@@ -101,3 +101,21 @@ test('Godot source contains no known parser regressions and CI fails on script e
   assert.ok(environment.includes('CylinderMesh.new()'));
   assert.ok(workflow.includes('grep -q "SCRIPT ERROR:"'));
 });
+
+test('vehicle textures use original-quality import settings and receive a source audit', () => {
+  const project = read('godot/project.godot');
+  const audit = read('scripts/audit_vehicle_textures.py');
+  const validator = read('godot/scripts/validate_vehicle_imports.gd');
+  const workflow = read('.github/workflows/godot-validation.yml');
+
+  assert.ok(project.includes('"compress/mode": 0'));
+  assert.ok(project.includes('"detect_3d/compress_to": 0'));
+  assert.ok(project.includes('"mipmaps/generate": true'));
+  assert.ok(project.includes('"fbx/embedded_image_handling": 1'));
+  assert.ok(project.includes('"gltf/embedded_image_handling": 1'));
+  assert.ok(audit.includes('extract_glb_images'));
+  assert.ok(audit.includes('vehicle-texture-contact-sheet.png'));
+  assert.ok(validator.includes('PBR_MATERIAL|vehicle='));
+  assert.ok(validator.includes('normal_texture'));
+  assert.ok(workflow.includes('Upload vehicle texture audit'));
+});
