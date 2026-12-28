@@ -1,50 +1,77 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-GODOT_BIN="${GODOT_BIN:-}"
+GODOT_BIN="$(printenv GODOT_BIN || true)"
 if [[ -z "$GODOT_BIN" || ! -x "$GODOT_BIN" ]]; then
   echo "GODOT_BIN must point to the Godot 4.8 editor executable." >&2
   exit 1
 fi
-command -v xcodebuild >/dev/null || { echo "Xcode command line tools are required." >&2; exit 1; }
+command -v xcodebuild >/dev/null || {
+  echo "Xcode command line tools are required." >&2
+  exit 1
+}
 
-# The iOS package must contain the Godot game, not the old WebGL wrapper.
+# iOS export requires this platform texture format to be available.
+if ! grep -Fqx 'textures/vram_compression/import_etc2_astc=true' godot/project.godot; then
+  echo "ETC2/ASTC texture import must be enabled in godot/project.godot for iOS export." >&2
+  exit 1
+fi
+
+# Build from the native Godot project and bundle the three vehicle archives.
 bash scripts/fetch_vehicle_assets.sh
 "$GODOT_BIN" --headless --editor --path godot --quit
 
 mkdir -p dist
-rm -rf dist/ILYASS-FAST-ios.zip dist/xcode dist/derived dist/Payload dist/ILYASS-FAST.ipa
+rm -rf dist/ILYASS-FAST-ios.zip dist/xcode dist/derived dist/Payload dist/ILYASS-FAST.ipa dist/ILYASS-FAST-Godot-iOS.zip
 "$GODOT_BIN" --headless --path godot --export-release "iOS" "$ROOT/dist/ILYASS-FAST-ios.zip"
 test -s dist/ILYASS-FAST-ios.zip
+
 mkdir -p dist/xcode
 unzip -q dist/ILYASS-FAST-ios.zip -d dist/xcode
-
 XCODEPROJ="$(find dist/xcode -maxdepth 4 -name '*.xcodeproj' -print -quit)"
 if [[ -z "$XCODEPROJ" ]]; then
   echo "Godot iOS export did not produce an Xcode project." >&2
   find dist/xcode -maxdepth 3 -type f -print
   exit 1
 fi
-SCHEME="$(xcodebuild -list -project "$XCODEPROJ" 2>/dev/null | awk '/Schemes:/{getline; sub(/^[[:space:]]+/, ""); print; exit}')"
+
+XCODE_LIST="$(xcodebuild -list -json -project "$XCODEPROJ" 2>/dev/null)"
+SCHEME="$(printf '%s\n' "$XCODE_LIST" | python3 -c 'import json,sys; p=json.load(sys.stdin).get("project", {}); s=p.get("schemes", []); print(s[0] if s else "")')"
 if [[ -z "$SCHEME" ]]; then
   echo "Could not detect the exported Xcode scheme." >&2
   exit 1
 fi
 
-xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release \
-  -sdk iphoneos -destination 'generic/platform=iOS' \
-  -derivedDataPath "$ROOT/dist/derived" CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$ROOT/dist/derived" CODE_SIGNING_ALLOWED=NO build
 
 APP_PATH="$(find dist/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
 if [[ -z "$APP_PATH" ]]; then
   echo "Xcode completed without producing an iOS app bundle." >&2
   exit 1
 fi
+
 mkdir -p dist/Payload
 cp -R "$APP_PATH" dist/Payload/
 (cd dist && /usr/bin/zip -qry ILYASS-FAST.ipa Payload)
 test -s dist/ILYASS-FAST.ipa
-echo "Unsigned Godot iOS package created:"
-ls -lh dist/ILYASS-FAST.ipa
+
+cat > dist/INSTALLATION.txt <<'INSTALL_EOF'
+ILYASS-FAST — Godot iOS build
+
+Contents:
+- ILYASS-FAST.ipa: unsigned iOS application package built from the Godot project.
+- The IPA is not signed and cannot be installed directly as-is.
+- Sign it with a valid Apple development signing identity before installing on a device.
+- All Godot game assets, including the three vehicle models, are bundled into the exported app.
+
+Build output: dist/ILYASS-FAST.ipa
+INSTALL_EOF
+
+(cd dist && /usr/bin/zip -qry ILYASS-FAST-Godot-iOS.zip ILYASS-FAST.ipa INSTALLATION.txt)
+test -s dist/ILYASS-FAST-Godot-iOS.zip
+
+echo "Unsigned Godot iOS outputs created:"
+ls -lh dist/ILYASS-FAST.ipa dist/ILYASS-FAST-Godot-iOS.zip

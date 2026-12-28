@@ -10,6 +10,7 @@ test('Godot project uses the supported 4.8 mobile renderer and Jolt', () => {
   const project = read('godot/project.godot');
   assert.ok(project.includes('config/features=PackedStringArray("4.8", "Mobile")'));
   assert.ok(project.includes('renderer/rendering_method="mobile"'));
+  assert.ok(project.includes('textures/vram_compression/import_etc2_astc=true'), 'ETC2/ASTC import is enabled for iOS export');
   assert.ok(project.includes('3d/physics_engine="Jolt Physics"'));
   assert.ok(project.includes('run/main_scene="res://scenes/main.tscn"'));
 });
@@ -159,4 +160,18 @@ test('Godot PBR vehicle materials are applied and the iOS IPA exports the Godot 
   assert.ok(build.includes('--export-release "iOS"'));
   assert.ok(!build.includes('swiftc'));
   assert.ok(workflow.includes('Godot_v4.8-stable_export_templates.tpz'));
+});
+
+test('IPA builder has valid shell structure, checks ETC2 ASTC, and outputs both packages', () => {
+  const project = read('godot/project.godot');
+  const build = read('scripts/build_ipa.sh');
+  const workflow = read('.github/workflows/build-ipa.yml');
+
+  assert.ok(project.includes('textures/vram_compression/import_etc2_astc=true'));
+  assert.ok(build.includes("grep -Fqx 'textures/vram_compression/import_etc2_astc=true'"));
+  assert.ok(build.includes('xcodebuild -list -json'));
+  assert.ok(!build.includes("awk '/Schemes:/"));
+  assert.ok(build.includes('ILYASS-FAST.ipa'));
+  assert.ok(build.includes('ILYASS-FAST-Godot-iOS.zip'));
+  assert.ok(workflow.includes('run: bash -n scripts/build_ipa.sh'));
 });
