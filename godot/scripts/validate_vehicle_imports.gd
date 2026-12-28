@@ -12,7 +12,7 @@ func _initialize() -> void:
 			quit(1)
 			return
 		var imported: Resource = load(model_path)
-		if not imported is PackedScene:
+		if not (imported is PackedScene):
 			push_error("Vehicle did not import as a PackedScene: " + model_path)
 			quit(1)
 			return
