@@ -18,7 +18,8 @@ window/handheld/orientation=0
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
-textures/default_filters/texture_filter=2
+textures/default_filters/texture_filter=3
+textures/default_filters/anisotropic_filtering_level=3
 environment/defaults/default_clear_color=Color(0.055, 0.075, 0.095, 1)
 
 [physics]
