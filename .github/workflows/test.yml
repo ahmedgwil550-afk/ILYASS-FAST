@@ -1,0 +1,25 @@
+name: Test game
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Syntax check game scripts
+        run: |
+          find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run game logic and camera tests
+        run: node --test tests/*.test.js
