@@ -204,6 +204,7 @@ func _load_showroom_vehicle(vehicle_id: String) -> void:
 		var packed := load(model_path) as PackedScene
 		if packed != null:
 			showroom_car = packed.instantiate() as Node3D
+			VehicleMaterials.apply_to(showroom_car, model_path)
 			showroom_car.name = vehicle_id.to_upper() + "_Showroom"
 			showroom_car.rotation.y = PI * 0.5 if vehicle_id == "mercedes" else PI
 			showroom_car.position.y = 0.06
