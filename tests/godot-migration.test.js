@@ -84,3 +84,19 @@ test('vehicle download scripts use the exact Mercedes release asset name', () =>
   assert.ok(!shell.includes(outdatedAsset), 'shell downloader does not use the outdated filename');
   assert.ok(!powershell.includes(outdatedAsset), 'PowerShell downloader does not use the outdated filename');
 });
+
+test('Godot source contains no known parser regressions and CI fails on script errors', () => {
+  const car = read('godot/scripts/player_car.gd');
+  const circuit = read('godot/scripts/circuit_builder.gd');
+  const environment = read('godot/scripts/track_environment.gd');
+  const race = read('godot/scripts/race_game.gd');
+  const workflow = read('.github/workflows/godot-validation.yml');
+
+  assert.ok(car.includes('var offset: Vector3 = contact - global_position'));
+  assert.ok(!car.includes('tye_mesh') && !car.includes('tye.'));
+  assert.ok(circuit.includes('var low: Vector3 =') && circuit.includes('var high: Vector3 ='));
+  assert.ok(race.includes('var right: Vector3 = tangent.cross(Vector3.UP).normalized()'));
+  assert.ok(!environment.includes('ConeMesh.new()'));
+  assert.ok(environment.includes('CylinderMesh.new()'));
+  assert.ok(workflow.includes('grep -q "SCRIPT ERROR:"'));
+});
