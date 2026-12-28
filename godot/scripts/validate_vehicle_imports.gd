@@ -1,5 +1,7 @@
 extends SceneTree
 
+const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
+
 func _texture_label(texture: Texture2D) -> String:
 	if texture == null:
 		return "NONE"
@@ -36,8 +38,12 @@ func _print_material_report(
 			"|roughness_map=", _texture_label(pbr.roughness_texture),
 			"|metallic_map=", _texture_label(pbr.metallic_texture),
 			"|ao=", _texture_label(pbr.ao_texture),
+			"|color=", pbr.albedo_color,
 			"|metallic=", pbr.metallic,
 			"|roughness=", pbr.roughness,
+			"|clearcoat_enabled=", pbr.clearcoat_enabled,
+			"|clearcoat=", pbr.clearcoat,
+			"|transparency=", pbr.transparency,
 			"|normal_enabled=", pbr.normal_enabled
 		)
 	else:
@@ -71,20 +77,66 @@ func _initialize() -> void:
 			instance.free()
 			quit(1)
 			return
+
+		VehicleMaterials.apply_to(instance, model_path)
+
 		var meshes := instance.find_children("*", "MeshInstance3D", true, false)
 		var valid_surface_count := 0
 		var seen_materials: Dictionary = {}
+		var has_vehicle_paint_finish := false
+		var has_ford_used_metal_maps := false
+		var has_ford_rubber_maps := false
+		var has_bugatti_tyre_normal := false
+
 		for mesh_node in meshes:
 			var mesh_instance := mesh_node as MeshInstance3D
-			if mesh_instance != null and mesh_instance.mesh != null:
-				var surface_count: int = mesh_instance.mesh.get_surface_count()
-				valid_surface_count += surface_count
-				for surface_index in range(surface_count):
-					_print_material_report(model_path, mesh_instance, surface_index, seen_materials)
+			if mesh_instance == null or mesh_instance.mesh == null:
+				continue
+			var surface_count: int = mesh_instance.mesh.get_surface_count()
+			valid_surface_count += surface_count
+			for surface_index in range(surface_count):
+				var material: Material = mesh_instance.get_active_material(surface_index)
+				if material is StandardMaterial3D:
+					var pbr: StandardMaterial3D = material as StandardMaterial3D
+					var label := pbr.resource_name.to_lower()
+					if label.is_empty():
+						label = mesh_instance.mesh.surface_get_name(surface_index).to_lower()
+
+					if ("paint" in label or "body" in label or "livery" in label) and pbr.clearcoat_enabled and pbr.metallic >= 0.7 and pbr.roughness <= 0.24:
+						has_vehicle_paint_finish = true
+					if "ford" in model_path.to_lower() and ("old metal" in label or "used metal" in label):
+						has_ford_used_metal_maps = pbr.albedo_texture != null and pbr.normal_texture != null
+					if "ford" in model_path.to_lower() and "rubber tile" in label:
+						has_ford_rubber_maps = pbr.albedo_texture != null and pbr.normal_texture != null
+					if "bugatti" in model_path.to_lower() and ("tyre" in label or "tire" in label):
+						has_bugatti_tyre_normal = pbr.normal_texture != null
+
+				_print_material_report(model_path, mesh_instance, surface_index, seen_materials)
+
 		instance.free()
 		if valid_surface_count == 0:
 			push_error("Vehicle imported but contains no renderable mesh surfaces: " + model_path)
 			quit(1)
 			return
+
+		var lower_path := model_path.to_lower()
+		if ("mercedes" in lower_path or "bugatti" in lower_path or "ford" in lower_path) and not has_vehicle_paint_finish:
+			push_error("Vehicle paint material did not receive the expected metallic clearcoat finish: " + model_path)
+			quit(1)
+			return
+		if "ford" in lower_path and not has_ford_used_metal_maps:
+			push_error("Ford Used Metal material is missing its base-color or normal map.")
+			quit(1)
+			return
+		if "ford" in lower_path and not has_ford_rubber_maps:
+			push_error("Ford Rubber Tile material is missing its base-color or normal map.")
+			quit(1)
+			return
+		if "bugatti" in lower_path and not has_bugatti_tyre_normal:
+			push_error("Bugatti tyre material is missing its normal map.")
+			quit(1)
+			return
+
+		print("Vehicle material checks OK: ", model_path)
 		print("Vehicle scene OK: ", model_path, " (", valid_surface_count, " mesh surfaces; ", seen_materials.size(), " unique materials)")
 	quit(0)
