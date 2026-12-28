@@ -26,6 +26,7 @@ var handbrake_input := false
 var nitro_active := false
 var drift_active := false
 var gear := 1
+var manual_shift_timer := 0.0
 var engine_rpm := 1200.0
 var wheel_rays: Array[RayCast3D] = []
 var wheel_pivots: Array[Node3D] = []
@@ -238,6 +239,17 @@ func get_rpm() -> int:
 func get_gear() -> int:
 	return gear
 
+func shift_gear(direction: int) -> void:
+	if direction == 0:
+		return
+	var next_gear := clampi(gear + signi(direction), 1, GEAR_RATIOS.size())
+	if next_gear == gear:
+		return
+	gear = next_gear
+	manual_shift_timer = 1.15
+	engine_rpm = clampf(engine_rpm, 1200.0, 7600.0)
+
+
 func is_drifting() -> bool:
 	return drift_active
 
@@ -286,15 +298,17 @@ func _update_ai_inputs() -> void:
 
 func _update_powertrain(delta: float) -> void:
 	var speed := linear_velocity.length()
+	manual_shift_timer = maxf(0.0, manual_shift_timer - delta)
 	var gear_ratio: float = GEAR_RATIOS[gear - 1]
 	if clutch_input:
 		engine_rpm = move_toward(engine_rpm, 1800.0 + throttle_input * 5700.0, 7200.0 * delta)
 	else:
 		var target_rpm := maxf(1050.0, speed * gear_ratio * FINAL_DRIVE * 92.0)
-		if target_rpm > 7350.0 and gear < GEAR_RATIOS.size():
-			gear += 1
-		elif target_rpm < 3150.0 and gear > 1 and throttle_input < 0.85:
-			gear -= 1
+		if manual_shift_timer <= 0.0:
+			if target_rpm > 7350.0 and gear < GEAR_RATIOS.size():
+				gear += 1
+			elif target_rpm < 3150.0 and gear > 1 and throttle_input < 0.85:
+				gear -= 1
 		gear_ratio = GEAR_RATIOS[gear - 1]
 		engine_rpm = lerpf(engine_rpm, clampf(maxf(1050.0, speed * gear_ratio * FINAL_DRIVE * 92.0), 1050.0, 7600.0), delta * 6.5)
 
