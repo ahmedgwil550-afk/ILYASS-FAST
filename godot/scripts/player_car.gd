@@ -82,6 +82,7 @@ func _setup_visual() -> void:
 		_create_fallback_visual()
 		return
 	var visual := packed.instantiate() as Node3D
+	VehicleMaterials.apply_to(visual, car_model_path)
 	visual.name = "Vehicle_Model"
 	# The Mercedes GLB uses +X as its longitudinal axis; the supplied FBX
 	# models use the common +Z forward convention and are turned toward -Z.
