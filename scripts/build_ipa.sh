@@ -9,7 +9,7 @@ rm -rf dist/Payload dist/ILYASS-FAST.ipa
 mkdir -p "$APP"
 
 xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
-  -O -parse-as-library -module-name ILYASSFAST ios/main.swift -o "$APP/ILYASSFAST"
+  -O -parse-as-library -module-name ILYASSFAST ios/App.swift -o "$APP/ILYASSFAST"
 cp ios/Info.plist "$APP/Info.plist"
 cp -R web "$APP/web"
 printf 'APPL????' > "$APP/PkgInfo"
