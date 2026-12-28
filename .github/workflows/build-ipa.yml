@@ -39,11 +39,11 @@ jobs:
           curl -fL --retry 3 \
             "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" \
             -o "$RUNNER_TEMP/godot-templates.tpz"
-          unzip -q "$RUNNER_TEMP/godot-templates.tpz" "templates/ios.zip" "version.txt" -d "$RUNNER_TEMP/godot-template"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$RUNNER_TEMP/godot-template"
           TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           mkdir -p "$TEMPLATE_DIR"
           cp "$RUNNER_TEMP/godot-template/templates/ios.zip" "$TEMPLATE_DIR/ios.zip"
-          cp "$RUNNER_TEMP/godot-template/version.txt" "$TEMPLATE_DIR/version.txt"
+          cp "$RUNNER_TEMP/godot-template/templates/version.txt" "$TEMPLATE_DIR/version.txt"
 
       - name: Build unsigned IPA from the Godot project
         run: bash scripts/build_ipa.sh
