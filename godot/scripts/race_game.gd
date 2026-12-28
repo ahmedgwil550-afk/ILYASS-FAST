@@ -268,8 +268,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 func _spawn_cars() -> void:
 	var points: Array[Vector3] = track_data.points
 	var count := points.size()
-	var tangent := (points[1] - points[count - 1]).normalized()
-	var right := tangent.cross(Vector3.UP).normalized()
+	var tangent: Vector3 = (points[1] - points[count - 1]).normalized()
+	var right: Vector3 = tangent.cross(Vector3.UP).normalized()
 	player = PlayerCar.new()
 	player.name = "Player_" + selected_vehicle_id.to_upper()
 	player.configure(points, false, selected_track, _vehicle_model_path(selected_vehicle_id))
@@ -451,7 +451,7 @@ func _finish_race() -> void:
 func _respawn_player() -> void:
 	var point: Vector3 = track_data.points[progress_index]
 	var next_point: Vector3 = track_data.points[(progress_index + 1) % track_data.points.size()]
-	var tangent := (next_point - point).normalized()
+	var tangent: Vector3 = (next_point - point).normalized()
 	player.global_position = point + Vector3(0, 0.68, 0)
 	player.look_at(player.global_position + tangent, Vector3.UP)
 	player.linear_velocity = Vector3.ZERO

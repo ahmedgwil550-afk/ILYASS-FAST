@@ -226,7 +226,7 @@ func _make_palm_fronds() -> ArrayMesh:
 func _build_pine_forest() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4391
-	var pine_mesh := ConeMesh.new()
+	var pine_mesh := CylinderMesh.new()
 	pine_mesh.bottom_radius = 1.45
 	pine_mesh.top_radius = 0.03
 	pine_mesh.height = 5.8
@@ -325,7 +325,7 @@ func _build_mountains() -> void:
 	rock_material.roughness = 1.0
 	for i in range(42):
 		var mountain := MeshInstance3D.new()
-		var cone := ConeMesh.new()
+		var cone := CylinderMesh.new()
 		cone.bottom_radius = rng.randf_range(26, 66)
 		cone.top_radius = rng.randf_range(0, 4)
 		cone.height = rng.randf_range(58, 158)
