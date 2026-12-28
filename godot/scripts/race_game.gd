@@ -254,6 +254,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	controls.return_to_menu_requested.connect(_return_to_menu)
 	controls.camera_toggle_requested.connect(_toggle_camera)
 	controls.pause_requested.connect(_toggle_pause)
+	controls.gear_up_requested.connect(func(): player.shift_gear(1) if player != null else null)
+	controls.gear_down_requested.connect(func(): player.shift_gear(-1) if player != null else null)
 	controls.process_mode = Node.PROCESS_MODE_ALWAYS
 	current_lap = 1
 	last_track_index = 0
