@@ -73,3 +73,14 @@ test('touch controls expose steering, clutch, boost, handbrake and finish UI', (
     assert.ok(ui.includes(token), `${token} exists`);
   }
 });
+
+test('vehicle download scripts use the exact Mercedes release asset name', () => {
+  const shell = read('scripts/fetch_vehicle_assets.sh');
+  const powershell = read('scripts/fetch_vehicle_assets.ps1');
+  const publishedAsset = 'mercedes-amg-gt3-red-bull-racing.zip';
+  const outdatedAsset = 'mercedes-amg-gt3-red-bull.zip';
+  assert.ok(shell.includes(publishedAsset), 'shell downloader uses the published Mercedes asset name');
+  assert.ok(powershell.includes(publishedAsset), 'PowerShell downloader uses the published Mercedes asset name');
+  assert.ok(!shell.includes(outdatedAsset), 'shell downloader does not use the outdated filename');
+  assert.ok(!powershell.includes(outdatedAsset), 'PowerShell downloader does not use the outdated filename');
+});
