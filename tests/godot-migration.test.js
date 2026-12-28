@@ -127,6 +127,10 @@ test('vehicle-specific PBR finishes and source texture maps are applied in showr
   const validator = read('godot/scripts/validate_vehicle_imports.gd');
 
   assert.ok(materials.includes('clearcoat_enabled = true'));
+  assert.ok(materials.includes('TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC'));
+  assert.ok(materials.includes('material.metallic = 0.18'));
+  assert.ok(project.includes('textures/default_filters/texture_filter=3'));
+  assert.ok(project.includes('textures/default_filters/anisotropic_filtering_level=3'));
   assert.ok(materials.includes('TRANSPARENCY_ALPHA_DEPTH_PRE_PASS'));
   assert.ok(materials.includes('Used Metal_basecolor.jpeg'));
   assert.ok(materials.includes('Used Metal_normal.jpeg'));
