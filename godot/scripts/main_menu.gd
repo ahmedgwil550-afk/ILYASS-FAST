@@ -1,8 +1,10 @@
 extends CanvasLayer
 
-signal start_requested(track_id: String)
+signal start_requested(track_id: String, vehicle_id: String)
+signal vehicle_selected(vehicle_id: String)
 
 var track_selector: OptionButton
+var vehicle_selector: OptionButton
 var start_button: Button
 
 func _ready() -> void:
@@ -59,6 +61,23 @@ func _build_interface() -> void:
 	car_title.add_theme_font_size_override("font_size", 13)
 	car_title.add_theme_color_override("font_color", Color(0.70, 0.78, 0.86))
 	layout.add_child(car_title)
+	var vehicle_label := Label.new()
+	vehicle_label.text = "اختر السيارة"
+	vehicle_label.add_theme_font_size_override("font_size", 18)
+	vehicle_label.add_theme_color_override("font_color", Color(0.9, 0.94, 1.0))
+	layout.add_child(vehicle_label)
+	vehicle_selector = OptionButton.new()
+	vehicle_selector.custom_minimum_size = Vector2(0, 50)
+	vehicle_selector.add_theme_font_size_override("font_size", 17)
+	vehicle_selector.add_item("Mercedes-AMG GT3 · GLB", 0)
+	vehicle_selector.set_item_metadata(0, "mercedes")
+	vehicle_selector.add_item("Bugatti Veyron · FBX", 1)
+	vehicle_selector.set_item_metadata(1, "bugatti")
+	vehicle_selector.add_item("Ford GT XRS · FBX", 2)
+	vehicle_selector.set_item_metadata(2, "ford")
+	vehicle_selector.select(0)
+	vehicle_selector.item_selected.connect(_on_vehicle_selected)
+	layout.add_child(vehicle_selector)
 	var line := ColorRect.new()
 	line.custom_minimum_size = Vector2(0, 2)
 	line.color = Color(0.12, 0.54, 0.77, 0.85)
@@ -115,7 +134,17 @@ func _on_start_pressed() -> void:
 		return
 	start_button.disabled = true
 	var selected_id: String = str(track_selector.get_item_metadata(track_selector.selected))
-	start_requested.emit(selected_id)
+	var vehicle_id: String = str(vehicle_selector.get_item_metadata(vehicle_selector.selected))
+	start_requested.emit(selected_id, vehicle_id)
+
+func _on_vehicle_selected(index: int) -> void:
+	if vehicle_selector != null:
+		vehicle_selected.emit(str(vehicle_selector.get_item_metadata(index)))
+
+func get_selected_vehicle_id() -> String:
+	if vehicle_selector == null:
+		return "mercedes"
+	return str(vehicle_selector.get_item_metadata(vehicle_selector.selected))
 
 func show_menu() -> void:
 	visible = true
