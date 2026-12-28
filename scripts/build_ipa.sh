@@ -46,5 +46,20 @@ mkdir -p dist/Payload
 cp -R "$APP_PATH" dist/Payload/
 (cd dist && /usr/bin/zip -qry ILYASS-FAST.ipa Payload)
 test -s dist/ILYASS-FAST.ipa
-echo "Unsigned Godot iOS package created:"
-ls -lh dist/ILYASS-FAST.ipa
+
+cat > dist/INSTALLATION.txt <<'EOF'
+ILYASS-FAST — Godot iOS build
+
+Contents:
+- ILYASS-FAST.ipa: unsigned iOS application package built from the Godot project.
+- The IPA is not signed and cannot be installed directly as-is.
+- Sign and install it with a supported sideloading workflow using your own Apple ID or developer signing certificate.
+- The game assets are bundled into the exported Godot app; the build downloads the three vehicle source archives before export.
+
+Build output: dist/ILYASS-FAST.ipa
+EOF
+(cd dist && /usr/bin/zip -qry ILYASS-FAST-Godot-iOS.zip ILYASS-FAST.ipa INSTALLATION.txt)
+test -s dist/ILYASS-FAST-Godot-iOS.zip
+
+echo "Unsigned Godot iOS outputs created:"
+ls -lh dist/ILYASS-FAST.ipa dist/ILYASS-FAST-Godot-iOS.zip
