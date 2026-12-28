@@ -19,29 +19,33 @@ static func _set_normal_if_missing(material: StandardMaterial3D, path: String) -
 			material.normal_enabled = true
 
 static func _apply_finish(material: StandardMaterial3D, label: String) -> void:
-	if "paint" in label or "body" in label or "livery" in label or "exterior" in label:
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	# Apply specialized surface types before the general exterior-paint rule.
+	if "glass" in label or "window" in label:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		material.albedo_color = Color(0.08, 0.12, 0.15, 0.34)
+		material.metallic = 0.22
+		material.roughness = 0.055
+	elif "tyre" in label or "tire" in label or "rubber" in label:
+		material.metallic = 0.0
+		material.roughness = maxf(material.roughness, 0.78)
+	elif "carbon" in label:
+		# Carbon fiber is a resin composite, not a fully metallic surface.
+		material.metallic = 0.18
+		material.roughness = clampf(material.roughness, 0.24, 0.4)
+		material.clearcoat_enabled = true
+		material.clearcoat = 0.62
+		material.clearcoat_roughness = 0.17
+	elif "rim" in label or "brake" in label or "caliper" in label or "steel" in label or "metal" in label or "cromium" in label or "chrom" in label:
+		material.metallic = maxf(material.metallic, 0.82)
+		material.roughness = clampf(material.roughness, 0.18, 0.36)
+	elif "paint" in label or "body" in label or "livery" in label or "exterior" in label:
 		material.metallic = maxf(material.metallic, 0.72)
 		material.roughness = minf(material.roughness, 0.24)
 		material.clearcoat_enabled = true
 		material.clearcoat = 0.92
 		material.clearcoat_roughness = 0.12
-	elif "carbon" in label:
-		material.metallic = maxf(material.metallic, 0.42)
-		material.roughness = clampf(material.roughness, 0.22, 0.38)
-		material.clearcoat_enabled = true
-		material.clearcoat = 0.42
-		material.clearcoat_roughness = 0.2
-	elif "tyre" in label or "tire" in label or "rubber" in label:
-		material.metallic = 0.0
-		material.roughness = maxf(material.roughness, 0.78)
-	elif "rim" in label or "brake" in label or "caliper" in label or "steel" in label or "metal" in label or "cromium" in label or "chrom" in label:
-		material.metallic = maxf(material.metallic, 0.82)
-		material.roughness = clampf(material.roughness, 0.18, 0.36)
-	elif "glass" in label or "window" in label:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-		material.albedo_color = Color(0.08, 0.12, 0.15, 0.34)
-		material.metallic = 0.22
-		material.roughness = 0.055
 	elif "redlight" in label or "yellowlight" in label or label == "light" or "interactive_lights" in label:
 		material.emission_enabled = true
 		material.emission = material.albedo_color
