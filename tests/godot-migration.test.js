@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('Godot project uses mobile renderer and Jolt', () => {
+test('Godot project uses the supported 4.8 mobile renderer and Jolt', () => {
   const project = read('godot/project.godot');
   assert.ok(project.includes('config/features=PackedStringArray("4.8", "Mobile")'));
   assert.ok(project.includes('renderer/rendering_method="mobile"'));
@@ -14,29 +14,57 @@ test('Godot project uses mobile renderer and Jolt', () => {
   assert.ok(project.includes('run/main_scene="res://scenes/main.tscn"'));
 });
 
-test('native scene references the race controller and required scripts', () => {
+test('Godot main scene loads the game manager and its dependent scripts', () => {
   const scene = read('godot/scenes/main.tscn');
   const game = read('godot/scripts/race_game.gd');
   assert.ok(scene.includes('res://scripts/race_game.gd'));
-  for (const script of ['circuit_builder.gd', 'track_environment.gd', 'player_car.gd', 'touch_controls.gd']) {
-    assert.ok(fs.existsSync(path.join(root, 'godot/scripts', script)), script + ' exists');
-    assert.ok(game.includes(script), script + ' is loaded');
+  for (const script of ['circuit_builder.gd', 'track_environment.gd', 'player_car.gd', 'touch_controls.gd', 'main_menu.gd']) {
+    assert.ok(fs.existsSync(path.join(root, 'godot/scripts', script)), `${script} exists`);
+    assert.ok(game.includes(script), `${script} is preloaded by the game manager`);
   }
 });
 
-test('Mercedes asset path and fallback are present', () => {
-  const car = read('godot/scripts/player_car.gd');
-  assert.ok(car.includes('res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb'));
-  assert.ok(car.includes('_create_fallback_visual()'));
+test('the supplied Mercedes GLB is a real glTF binary in the expected runtime path', () => {
+  const model = path.join(root, 'godot/assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb');
+  assert.ok(fs.existsSync(model), 'Mercedes GLB exists');
+  assert.equal(fs.readFileSync(model).subarray(0, 4).toString('ascii'), 'glTF');
+  assert.ok(fs.statSync(model).size > 10 * 1024 * 1024, 'model is not an empty placeholder');
 });
 
-test('native slice includes drift, spray, palms and adaptive resolution', () => {
+test('four selectable circuits and their matching environment themes are defined', () => {
+  const circuit = read('godot/scripts/circuit_builder.gd');
+  const menu = read('godot/scripts/main_menu.gd');
+  const environment = read('godot/scripts/track_environment.gd');
+  for (const id of ['coast', 'atlas', 'neon', 'desert']) {
+    assert.ok(circuit.includes(`"${id}"`), `${id} track exists`);
+    assert.ok(menu.includes(`"${id}"`), `${id} is selectable`);
+    assert.ok(environment.includes(`"${id}"`), `${id} environment exists`);
+  }
+});
+
+test('custom vehicle simulation includes four ray suspensions, clutch, gears, drift and boost', () => {
   const car = read('godot/scripts/player_car.gd');
-  const env = read('godot/scripts/track_environment.gd');
-  const game = read('godot/scripts/race_game.gd');
+  assert.ok(car.includes('extends RigidBody3D'));
+  assert.ok(car.includes('RayCast3D'));
+  assert.ok(car.includes('clutch_input'));
+  assert.ok(car.includes('GEAR_RATIOS'));
   assert.ok(car.includes('drift_active'));
+  assert.ok(car.includes('nitro_active'));
   assert.ok(car.includes('Water_Spray'));
-  assert.ok(env.includes('Coastal_Water'));
-  assert.ok(env.includes('_make_palm_fronds'));
+});
+
+test('race gameplay includes lap timing, AI rivals, lights and adaptive 3D scale', () => {
+  const game = read('godot/scripts/race_game.gd');
+  assert.ok(game.includes('TOTAL_LAPS'));
+  assert.ok(game.includes('race_time'));
+  assert.ok(game.includes('rivals'));
+  assert.ok(game.includes('_update_day_night'));
   assert.ok(game.includes('_update_dynamic_resolution'));
+});
+
+test('touch controls expose steering, clutch, boost, handbrake and finish UI', () => {
+  const ui = read('godot/scripts/touch_controls.gd');
+  for (const token of ['Virtual_Steering_Wheel', 'CLUTCH', 'BOOST', 'HANDBRAKE', 'RACE COMPLETE', 'camera_toggle_requested', 'pause_requested']) {
+    assert.ok(ui.includes(token), `${token} exists`);
+  }
 });

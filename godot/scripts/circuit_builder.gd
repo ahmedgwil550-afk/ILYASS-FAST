@@ -1,44 +1,47 @@
 extends RefCounted
 
-const ROAD_HALF_WIDTH := 7.5
-const ROAD_LIFT := 0.12
+const ROAD_HALF_WIDTH := 7.6
+const ROAD_LIFT := 0.14
+const SAMPLE_RATE := 16
 
-func build(parent: Node3D) -> Dictionary:
-	var anchors := PackedVector3Array([
-		Vector3(0, 0.0, 310), Vector3(145, 3.0, 278), Vector3(270, 8.0, 180),
-		Vector3(318, 10.0, 42), Vector3(284, 6.0, -112), Vector3(178, 2.0, -255),
-		Vector3(35, 0.0, -318), Vector3(-125, 4.0, -285), Vector3(-265, 9.0, -180),
-		Vector3(-320, 14.0, -28), Vector3(-286, 10.0, 126), Vector3(-182, 3.0, 258),
-		Vector3(-45, 0.0, 328)
-	])
-	var path: Array[Vector3] = []
+const TRACKS := {
+	"atlas": {
+		"name": "قمم الأطلس", "subtitle": "ثلج ومنعطفات جبلية",
+		"anchors": [Vector3(0, 1, 330), Vector3(145, 5, 290), Vector3(275, 16, 185), Vector3(320, 20, 35), Vector3(285, 12, -120), Vector3(175, 5, -270), Vector3(20, 1, -335), Vector3(-150, 7, -292), Vector3(-275, 19, -175), Vector3(-325, 23, -15), Vector3(-285, 14, 145), Vector3(-170, 4, 285)]
+	},
+	"coast": {
+		"name": "ساحل اللؤلؤ", "subtitle": "طريق ساحلي ونخيل وماء",
+		"anchors": [Vector3(-30, 1, 330), Vector3(140, 2, 300), Vector3(275, 8, 205), Vector3(370, 7, 65), Vector3(360, 4, -90), Vector3(260, 2, -240), Vector3(95, 1, -310), Vector3(-80, 2, -300), Vector3(-245, 5, -210), Vector3(-330, 8, -55), Vector3(-275, 5, 135), Vector3(-155, 2, 275)]
+	},
+	"neon": {
+		"name": "مدينة النيون", "subtitle": "حلبة مدينة ليلية وأضواء",
+		"anchors": [Vector3(0, 0, 360), Vector3(180, 0, 345), Vector3(330, 1, 250), Vector3(380, 0, 80), Vector3(350, 0, -100), Vector3(245, 0, -275), Vector3(75, 0, -350), Vector3(-105, 0, -335), Vector3(-285, 0, -250), Vector3(-385, 0, -80), Vector3(-350, 0, 115), Vector3(-235, 0, 285), Vector3(-65, 0, 355)]
+	},
+	"desert": {
+		"name": "أخاديد الصحراء", "subtitle": "رمال وصخور وغروب",
+		"anchors": [Vector3(0, 0, 350), Vector3(175, 3, 320), Vector3(310, 14, 230), Vector3(355, 21, 75), Vector3(310, 13, -90), Vector3(205, 5, -250), Vector3(30, 2, -340), Vector3(-135, 7, -315), Vector3(-295, 18, -210), Vector3(-360, 12, -35), Vector3(-285, 5, 160), Vector3(-165, 2, 300)]
+	}
+}
+
+func build(parent: Node3D, track_id: String = "coast") -> Dictionary:
+	var definition: Dictionary = TRACKS.get(track_id, TRACKS["coast"])
+	var anchors: Array = definition.anchors
+	var points: Array[Vector3] = []
 	for i in range(anchors.size()):
 		var p0: Vector3 = anchors[(i - 1 + anchors.size()) % anchors.size()]
 		var p1: Vector3 = anchors[i]
 		var p2: Vector3 = anchors[(i + 1) % anchors.size()]
 		var p3: Vector3 = anchors[(i + 2) % anchors.size()]
-		for j in range(18):
-			path.append(_catmull(p0, p1, p2, p3, float(j) / 18.0))
-
-	var road := _make_ribbon(path, ROAD_HALF_WIDTH, ROAD_LIFT)
-	road.name = "Long_Atlas_Circuit"
-	var asphalt := StandardMaterial3D.new()
-	asphalt.albedo_color = Color(0.105, 0.115, 0.12)
-	asphalt.roughness = 0.92
-	asphalt.metallic = 0.02
-	asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	asphalt.detail_enabled = true
-	asphalt.detail_albedo = _make_road_grain()
-	asphalt.detail_blend_mode = BaseMaterial3D.DETAIL_BLEND_MODE_ADD
-	asphalt.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
-	asphalt.detail_uv1_scale = Vector3(38, 38, 1)
-	road.surface_set_material(0, asphalt)
+		for j in range(SAMPLE_RATE):
+			points.append(_catmull(p0, p1, p2, p3, float(j) / float(SAMPLE_RATE)))
+	var road := _make_ribbon(points, ROAD_HALF_WIDTH, ROAD_LIFT)
+	var road_material := _make_road_material(track_id)
+	road.surface_set_material(0, road_material)
 	var road_node := MeshInstance3D.new()
 	road_node.name = "Asphalt_Ribbon"
 	road_node.mesh = road
 	road_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(road_node)
-
 	var road_body := StaticBody3D.new()
 	road_body.name = "Road_Collision"
 	var road_shape := ConcavePolygonShape3D.new()
@@ -47,38 +50,39 @@ func build(parent: Node3D) -> Dictionary:
 	road_collision.shape = road_shape
 	road_body.add_child(road_collision)
 	parent.add_child(road_body)
-	_add_edge_markings(parent, path)
-	return {"points": path, "length": _path_length(path), "road": road_node}
+	_add_edge_lines(parent, points, road_material, track_id)
+	_add_barrier_mesh(parent, points)
+	return {"id": track_id, "name": definition.name, "subtitle": definition.subtitle, "points": points, "length": _path_length(points), "road": road_node}
 
 func _catmull(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: float) -> Vector3:
 	var t2 := t * t
 	var t3 := t2 * t
 	return 0.5 * ((2.0 * b) + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
 
-func _make_ribbon(path: Array[Vector3], half_width: float, lift: float) -> ArrayMesh:
+func _make_ribbon(points: Array[Vector3], half_width: float, lift: float) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var count := path.size()
+	var count := points.size()
 	var distance := 0.0
 	for i in range(count):
-		var prev: Vector3 = path[(i - 1 + count) % count]
-		var next: Vector3 = path[(i + 1) % count]
-		var tangent := (next - prev).normalized()
-		var right := Vector3(tangent.z, 0.0, -tangent.x).normalized()
-		var center := path[i] + Vector3.UP * lift
+		var previous: Vector3 = points[(i - 1 + count) % count]
+		var following: Vector3 = points[(i + 1) % count]
+		var tangent := (following - previous).normalized()
+		var right := tangent.cross(Vector3.UP).normalized()
+		var center: Vector3 = points[i] + Vector3.UP * lift
 		vertices.append(center - right * half_width)
 		vertices.append(center + right * half_width)
 		normals.append(Vector3.UP)
 		normals.append(Vector3.UP)
-		uvs.append(Vector2(0, distance / 12.0))
-		uvs.append(Vector2(1, distance / 12.0))
-		distance += path[i].distance_to(next)
+		uvs.append(Vector2(0.0, distance / 10.0))
+		uvs.append(Vector2(1.0, distance / 10.0))
+		distance += points[i].distance_to(following)
 	for i in range(count):
 		var a := i * 2
 		var b := ((i + 1) % count) * 2
-		indices.append_array(PackedInt32Array([a, b, a + 1, a + 1, b, b + 1]))
+		indices.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -89,40 +93,133 @@ func _make_ribbon(path: Array[Vector3], half_width: float, lift: float) -> Array
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
-func _path_length(path: Array[Vector3]) -> float:
-	var length := 0.0
-	for i in range(path.size()):
-		length += path[i].distance_to(path[(i + 1) % path.size()])
-	return length
+func _make_road_material(track_id: String) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.11, 0.12, 0.13)
+	material.roughness = 0.9
+	material.metallic = 0.03
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.normal_enabled = true
+	material.normal_texture = _make_noise_texture(144, 0.08, 0.9)
+	material.normal_scale = 0.24
+	material.ao_enabled = true
+	material.ao_texture = _make_noise_texture(96, 0.035, 0.0)
+	material.ao_light_affect = 0.35
+	material.roughness_texture = _make_noise_texture(96, 0.06, 0.0)
+	material.uv1_scale = Vector3(35, 35, 1)
+	if track_id == "neon":
+		material.albedo_color = Color(0.07, 0.085, 0.105)
+	elif track_id == "atlas":
+		material.albedo_color = Color(0.31, 0.34, 0.36)
+	elif track_id == "desert":
+		material.albedo_color = Color(0.20, 0.17, 0.13)
+	return material
 
-func _make_road_grain() -> Texture2D:
+func _make_noise_texture(size: int, frequency: float, normal_mode: float) -> Texture2D:
 	var noise := FastNoiseLite.new()
-	noise.seed = 48129
-	noise.frequency = 0.11
+	noise.seed = 48129 + int(frequency * 1000.0)
+	noise.frequency = frequency
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	var image := Image.create(256, 256, false, Image.FORMAT_RGB8)
-	for y in range(256):
-		for x in range(256):
+	var image := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		for x in range(size):
 			var n := noise.get_noise_2d(float(x), float(y))
-			var v := clampf(0.42 + n * 0.22, 0.0, 1.0)
-			image.set_pixel(x, y, Color(v, v, v))
-	var texture := ImageTexture.create_from_image(image)
-	texture.resource_name = "Procedural_Asphalt_Roughness_Grain"
-	return texture
+			if normal_mode > 0.0:
+				var nx := noise.get_noise_2d(float(x + 1), float(y)) - noise.get_noise_2d(float(x - 1), float(y))
+				var ny := noise.get_noise_2d(float(x), float(y + 1)) - noise.get_noise_2d(float(x), float(y - 1))
+				var normal := Vector3(-nx * normal_mode * 3.5, -ny * normal_mode * 3.5, 1.0).normalized()
+				image.set_pixel(x, y, Color(normal.x * 0.5 + 0.5, normal.y * 0.5 + 0.5, normal.z * 0.5 + 0.5))
+			else:
+				var rough := clampf(0.67 + n * 0.25, 0.2, 0.98)
+				image.set_pixel(x, y, Color(rough, rough, rough))
+	return ImageTexture.create_from_image(image)
 
-func _add_edge_markings(parent: Node3D, path: Array[Vector3]) -> void:
-	var marker_material := StandardMaterial3D.new()
-	marker_material.albedo_color = Color(0.86, 0.83, 0.72)
-	marker_material.roughness = 0.8
+func _add_edge_lines(parent: Node3D, points: Array[Vector3], road_material: Material, track_id: String) -> void:
+	var edge_material := StandardMaterial3D.new()
+	edge_material.albedo_color = Color(0.88, 0.84, 0.72)
+	edge_material.roughness = 0.8
+	if track_id == "neon":
+		edge_material.albedo_color = Color(0.1, 0.78, 1.0)
+		edge_material.emission_enabled = true
+		edge_material.emission = Color(0.05, 0.38, 0.65)
+		edge_material.emission_energy_multiplier = 1.2
+	var curb_material := StandardMaterial3D.new()
+	curb_material.albedo_color = Color(0.75, 0.08, 0.055)
+	curb_material.roughness = 0.88
 	var marker_mesh := BoxMesh.new()
-	marker_mesh.size = Vector3(0.18, 0.025, 4.0)
-	for i in range(0, path.size(), 9):
-		var p: Vector3 = path[i]
-		var next: Vector3 = path[(i + 1) % path.size()]
+	marker_mesh.size = Vector3(0.22, 0.032, 3.3)
+	var curb_mesh := BoxMesh.new()
+	curb_mesh.size = Vector3(0.48, 0.07, 3.3)
+	for i in range(0, points.size(), 5):
+		var p: Vector3 = points[i]
+		var next: Vector3 = points[(i + 1) % points.size()]
 		var tangent := (next - p).normalized()
-		var marking := MeshInstance3D.new()
-		marking.mesh = marker_mesh
-		marking.material_override = marker_material
-		marking.position = p + Vector3.UP * (ROAD_LIFT + 0.025)
-		marking.rotation.y = atan2(-tangent.x, -tangent.z)
-		parent.add_child(marking)
+		var angle := atan2(-tangent.x, -tangent.z)
+		var right := tangent.cross(Vector3.UP).normalized()
+		for side in [-1.0, 1.0]:
+			var offset := right * (ROAD_HALF_WIDTH - 0.35) * side
+			var curb := MeshInstance3D.new()
+			curb.mesh = curb_mesh
+			curb.material_override = curb_material if (i / 5) % 2 == 0 else edge_material
+			curb.position = p + offset + Vector3.UP * (ROAD_LIFT + 0.055)
+			curb.rotation.y = angle
+			curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(curb)
+			if (i / 5) % 3 == 0:
+				var line := MeshInstance3D.new()
+				line.mesh = marker_mesh
+				line.material_override = edge_material
+				line.position = p + right * ROAD_HALF_WIDTH * side + Vector3.UP * (ROAD_LIFT + 0.036)
+				line.rotation.y = angle
+				line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				parent.add_child(line)
+
+func _add_barrier_mesh(parent: Node3D, points: Array[Vector3]) -> void:
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var count := points.size()
+	for side in [-1.0, 1.0]:
+		var base_index := vertices.size()
+		for i in range(count):
+			var previous: Vector3 = points[(i - 1 + count) % count]
+			var following: Vector3 = points[(i + 1) % count]
+			var tangent := (following - previous).normalized()
+			var right := tangent.cross(Vector3.UP).normalized() * side
+			var low := points[i] + right * (ROAD_HALF_WIDTH + 1.0) + Vector3.UP * ROAD_LIFT
+			var high := low + Vector3.UP * 0.62
+			vertices.append(low)
+			vertices.append(high)
+		for i in range(count):
+			var a := base_index + i * 2
+			var b := base_index + ((i + 1) % count) * 2
+			indices.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var rail_mesh := ArrayMesh.new()
+	rail_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var rail_material := StandardMaterial3D.new()
+	rail_material.albedo_color = Color(0.40, 0.44, 0.47)
+	rail_material.metallic = 0.72
+	rail_material.roughness = 0.36
+	rail_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var rails := MeshInstance3D.new()
+	rails.name = "Trackside_Safety_Barriers"
+	rails.mesh = rail_mesh
+	rails.material_override = rail_material
+	parent.add_child(rails)
+	var body := StaticBody3D.new()
+	body.name = "Trackside_Barrier_Collision"
+	var shape := CollisionShape3D.new()
+	var concave := ConcavePolygonShape3D.new()
+	concave.set_faces(rail_mesh.get_faces())
+	shape.shape = concave
+	body.add_child(shape)
+	parent.add_child(body)
+
+func _path_length(points: Array[Vector3]) -> float:
+	var length := 0.0
+	for i in range(points.size()):
+		length += points[i].distance_to(points[(i + 1) % points.size()])
+	return length
