@@ -13,7 +13,9 @@ test('cockpit view places the camera inside the car and removes only the player 
   };
   const car = { x: 4, y: 2, z: 8, h: 0, pitch: 0 };
   const result = camera.cockpitFrame(frame, car, 0);
-  assert.deepEqual(result.cam.eye, [4, 3.12, 8.28]);
+  assert.ok(Math.abs(result.cam.eye[0] - 4) < 1e-9);
+  assert.ok(Math.abs(result.cam.eye[1] - 3.12) < 1e-9);
+  assert.ok(Math.abs(result.cam.eye[2] - 8.28) < 1e-9);
   assert.ok(result.cam.at[2] > result.cam.eye[2] + 20);
   assert.equal(result.cars.length, 1);
   assert.equal(result.cars[0].id, 'rival');
