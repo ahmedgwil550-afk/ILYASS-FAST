@@ -1,7 +1,9 @@
-name: Build IPA
+name: Build Godot iOS IPA
 
 on:
   push:
+    branches: [main, "fix/**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -11,24 +13,54 @@ permissions:
 jobs:
   ipa:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - name: Test game logic
-        run: node --test tests/*.test.js
-      - name: Build unsigned IPA
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 editor and iOS export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          if [[ "$ARCH" == "arm64" ]]; then
+            GODOT_ARCH="arm64"
+          else
+            GODOT_ARCH="x86_64"
+          fi
+          mkdir -p "$RUNNER_TEMP/godot-app" "$RUNNER_TEMP/godot-template"
+          curl -fL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.$GODOT_ARCH.zip" \
+            -o "$RUNNER_TEMP/godot-macos.zip"
+          unzip -q "$RUNNER_TEMP/godot-macos.zip" -d "$RUNNER_TEMP/godot-app"
+          GODOT_APP="$(find "$RUNNER_TEMP/godot-app" -maxdepth 3 -name Godot.app -print -quit)"
+          test -n "$GODOT_APP"
+          echo "GODOT_BIN=$GODOT_APP/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+          curl -fL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" \
+            -o "$RUNNER_TEMP/godot-templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" "templates/ios.zip" "version.txt" -d "$RUNNER_TEMP/godot-template"
+          TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          cp "$RUNNER_TEMP/godot-template/templates/ios.zip" "$TEMPLATE_DIR/ios.zip"
+          cp "$RUNNER_TEMP/godot-template/version.txt" "$TEMPLATE_DIR/version.txt"
+
+      - name: Build unsigned IPA from the Godot project
         run: bash scripts/build_ipa.sh
-      - uses: actions/upload-artifact@v6
+
+      - name: Upload unsigned Godot IPA
+        uses: actions/upload-artifact@v4
         with:
-          name: ILYASS-FAST-ipa
+          name: ILYASS-FAST-Godot-IPA
           path: dist/ILYASS-FAST.ipa
-      - name: Publish release
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish release on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" dist/ILYASS-FAST.ipa \
-            --title "ILYASS FAST ${{ github.run_number }}" \
-            --notes "ملف IPA: ثبّته بـ Sideloadly أو AltStore."
+          gh release create "godot-build-${{ github.run_number }}" dist/ILYASS-FAST.ipa \
+            --title "ILYASS FAST Godot ${{ github.run_number }}" \
+            --notes "Unsigned Godot iOS build. Install using a supported signing workflow."
