@@ -475,7 +475,7 @@ func _apply_wheel_forces(delta: float) -> void:
 		brake_torque *= abs_factor
 
 		var traction_factor := 1.0
-		if not is_front and slip_ratio > 0.20:
+		if drive_torque > 0.1 and slip_ratio > 0.20:
 			traction_factor = clampf(1.0 - (slip_ratio - 0.20) * 2.1, 0.16, 1.0)
 			traction_control_active = true
 		drive_torque *= traction_factor
