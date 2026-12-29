@@ -356,6 +356,7 @@ func _spawn_cars() -> void:
 	player = PlayerCar.new()
 	player.name = "Player_" + selected_vehicle_id.to_upper()
 	player.configure(points, false, selected_track, _vehicle_model_path(selected_vehicle_id))
+	player.freeze = true
 	add_child(player)
 	player.global_position = points[0] + right * 2.8 + Vector3(0, 0.68, 0)
 	player.look_at(player.global_position + tangent, Vector3.UP)
