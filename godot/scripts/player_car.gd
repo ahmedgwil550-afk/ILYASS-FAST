@@ -35,6 +35,7 @@ var dust_particles: GPUParticles3D
 var spray_particles: GPUParticles3D
 var skid_particles: GPUParticles3D
 var water_drag_active := false
+var water_sensor: Area3D
 var ai_progress := 0
 var ai_tick := 0.0
 var last_speed := 0.0
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_setup_chassis()
 	_setup_visual()
 	_setup_suspension_rays()
+	_setup_water_sensor()
 	_setup_lights()
 	_setup_particles()
 
@@ -178,6 +180,20 @@ func _setup_suspension_rays() -> void:
 		ray.exclude_parent = true
 		add_child(ray)
 		wheel_rays.append(ray)
+
+func _setup_water_sensor() -> void:
+	water_sensor = Area3D.new()
+	water_sensor.name = "Water_Immersion_Sensor"
+	water_sensor.collision_layer = 0
+	water_sensor.collision_mask = 2
+	water_sensor.monitoring = true
+	var volume := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.8, 1.0, 3.7)
+	volume.shape = shape
+	volume.position.y = -0.18
+	water_sensor.add_child(volume)
+	add_child(water_sensor)
 
 func _setup_lights() -> void:
 	for x in [-0.62, 0.62]:
@@ -383,7 +399,7 @@ func _apply_wheel_forces(_delta: float) -> void:
 		apply_force(wheel_right * lateral_force + wheel_forward * longitudinal_force, offset)
 
 	water_drag_active = false
-	for area in get_overlapping_areas():
+	for area in water_sensor.get_overlapping_areas():
 		if area.has_meta("water_surface"):
 			water_drag_active = true
 			break
