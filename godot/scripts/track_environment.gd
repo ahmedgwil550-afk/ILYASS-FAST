@@ -307,6 +307,17 @@ func _build_neon_city() -> void:
 		var basis := Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(width, height, width))
 		buildings.multimesh.set_instance_transform(i, Transform3D(basis, pos))
 	add_child(buildings)
+	var building_collisions := StaticBody3D.new()
+	building_collisions.name = "Neon_Building_Collisions"
+	for i in range(120):
+		var transform: Transform3D = buildings.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		box_shape.size = Vector3.ONE
+		collision.shape = box_shape
+		collision.transform = transform
+		building_collisions.add_child(collision)
+	add_child(building_collisions)
 	var glow_material := StandardMaterial3D.new()
 	glow_material.albedo_color = Color(0.03, 0.55, 0.95)
 	glow_material.emission_enabled = true
@@ -358,6 +369,18 @@ func _build_mountains() -> void:
 		mountain.rotation.y = rng.randf_range(0, TAU)
 		mountain.scale = Vector3(rng.randf_range(0.7, 1.6), 1.0, rng.randf_range(0.7, 1.6))
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mountain_body := StaticBody3D.new()
+		mountain_body.name = "Mountain_Collision_%02d" % i
+		var mountain_shape := CollisionShape3D.new()
+		var cylinder_shape := CylinderShape3D.new()
+		cylinder_shape.radius = cone.bottom_radius * mountain.scale.x
+		cylinder_shape.height = cone.height * mountain.scale.y
+		mountain_shape.shape = cylinder_shape
+		mountain_shape.position = Vector3(0, cone.height * 0.5 - 1.0, 0)
+		mountain_body.position = mountain.position
+		mountain_body.rotation = mountain.rotation
+		mountain_body.add_child(mountain_shape)
+		add_child(mountain_body)
 		mountain.visibility_range_begin = 360.0
 		mountain.visibility_range_begin_margin = 80.0
 		add_child(mountain)
