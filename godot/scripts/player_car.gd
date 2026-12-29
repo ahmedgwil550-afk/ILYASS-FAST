@@ -32,6 +32,13 @@ var brake_front_bias := 0.67
 var brake_torque_max := 3950.0
 var steering_input := 0.0
 var throttle_input := 0.0
+var external_controls_enabled := false
+var external_steering_input := 0.0
+var external_throttle_input := 0.0
+var external_brake_input := 0.0
+var external_clutch_input := false
+var external_handbrake_input := false
+var external_nitro_input := false
 var brake_input := 0.0
 var clutch_input := false
 var handbrake_input := false
@@ -309,6 +316,18 @@ func get_gear() -> int:
 func shift_gear(direction: int) -> void:
 	powertrain.shift_gear(direction)
 
+func set_physics_inputs(steer: float, throttle: float, brake: float, clutch: bool = false, handbrake: bool = false, nitro: bool = false) -> void:
+	external_controls_enabled = true
+	external_steering_input = clampf(steer, -1.0, 1.0)
+	external_throttle_input = clampf(throttle, 0.0, 1.0)
+	external_brake_input = clampf(brake, 0.0, 1.0)
+	external_clutch_input = clutch
+	external_handbrake_input = handbrake
+	external_nitro_input = nitro
+
+func clear_physics_input_override() -> void:
+	external_controls_enabled = false
+
 func set_weather_conditions(wetness: float, wind: Vector3 = Vector3.ZERO) -> void:
 	weather_wetness = clampf(wetness, 0.0, 1.0)
 	wind_velocity = wind
@@ -331,6 +350,14 @@ func _physics_process(delta: float) -> void:
 	_update_effects()
 
 func _read_player_inputs() -> void:
+	if external_controls_enabled:
+		steering_input = external_steering_input
+		throttle_input = external_throttle_input
+		brake_input = external_brake_input
+		clutch_input = external_clutch_input
+		handbrake_input = external_handbrake_input
+		nitro_active = external_nitro_input and throttle_input > 0.1 and not clutch_input
+		return
 	steering_input = Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
 	throttle_input = Input.get_action_strength("accelerate")
 	brake_input = Input.get_action_strength("brake")
