@@ -173,9 +173,7 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 			continue
 		var center_world := mesh_node.global_transform * mesh_node.get_aabb().get_center()
 		var center_local := visual.to_local(center_world)
-		print("FBX_WHEEL_CANDIDATE|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local, "|size=", mesh_node.get_aabb().size)
-		if absf(center_local.y) > 1.25 or absf(center_local.x) < 0.45 or absf(center_local.z) < 0.45:
-			print("FBX_WHEEL_REJECTED_BY_BOUNDS|mesh=", mesh_node.name, "|center=", center_local)
+		if absf(center_local.y) > 1.25 or absf(center_local.z) < 0.45:
 			continue
 		var group_index := -1
 		for i in range(groups.size()):
@@ -209,7 +207,6 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 	if groups.size() > 4:
 		groups.resize(4)
 	for group_index in range(groups.size()):
-		print("FBX_WHEEL_GROUP|vehicle=", car_model_path.get_file(), "|index=", group_index, "|center=", groups[group_index]["center"], "|parts=", (groups[group_index]["meshes"] as Array).size())
 	for i in range(groups.size()):
 		var group: Dictionary = groups[i]
 		var pivot := Node3D.new()
@@ -219,8 +216,15 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		wheel_pivots.append(pivot)
 		for mesh_node in group["meshes"]:
 			(mesh_node as MeshInstance3D).reparent(pivot, true)
+
+	# Some FBX exports merge both rear tyres into one MeshInstance3D centred
+	# on the rear axle. Reuse that shared axle pivot for both rear physics wheels.
+	if groups.size() == 3:
+		var rear_center: Vector3 = groups[2]["center"]
+		if rear_center.x > -0.25 and rear_center.x < 0.25 and rear_center.z < 0.0:
+			wheel_pivots.append(wheel_pivots[2])
 	if wheel_pivots.size() != 4:
-		push_warning("Detected %d FBX wheel assemblies for %s; expected four." % [wheel_pivots.size(), car_model_path])
+		push_warning("Detected %d physical wheel pivots for %s; expected four." % [wheel_pivots.size(), car_model_path])
 
 func _setup_visual_wheel_pivots(visual: Node3D) -> void:
 	# Wheel pivots are authored in the GLB's pre-rotated coordinate frame.
@@ -671,10 +675,19 @@ func _update_visual_wheels(delta: float) -> void:
 		wheel_rotation_angles[i] = wrapf(wheel_rotation_angles[i] + wheel_angular_speeds[i] * delta, -TAU * 1000.0, TAU * 1000.0)
 	for i in range(wheel_pivots.size()):
 		var pivot := wheel_pivots[i]
+		if i > 0 and wheel_pivots[i - 1] == pivot:
+			continue
+		var visual_angle := wheel_rotation_angles[i]
+		var shared_count := 1
+		for j in range(i + 1, wheel_pivots.size()):
+			if wheel_pivots[j] == pivot:
+				visual_angle += wheel_rotation_angles[j]
+				shared_count += 1
+		visual_angle /= float(shared_count)
 		if visual_wheels_spin_on_x:
-			pivot.rotation.x = wheel_rotation_angles[i]
+			pivot.rotation.x = visual_angle
 		else:
-			pivot.rotation.z = wheel_rotation_angles[i]
+			pivot.rotation.z = visual_angle
 		if i < 2:
 			pivot.rotation.y = -steering_input * lerpf(front_steer_max, 0.17, clampf(last_speed / 62.0, 0.0, 1.0))
 
