@@ -1,5 +1,7 @@
 extends Node3D
 
+const SurfaceDatabase = preload("res://scripts/vehicle_surface_database.gd")
+
 var terrain_noise := FastNoiseLite.new()
 var theme_id := "coast"
 
@@ -26,7 +28,7 @@ func _build_ground(track_points: Array[Vector3]) -> void:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var divisions := 84
+	var divisions := 160
 	var world_size := 1900.0
 	var stride := divisions + 1
 	for z_index in range(stride):
@@ -86,6 +88,17 @@ func _build_ground(track_points: Array[Vector3]) -> void:
 	add_child(ground)
 	var terrain_body := StaticBody3D.new()
 	terrain_body.name = "Terrain_Height_Collision"
+	var terrain_surface := "grass"
+	match theme_id:
+		"atlas":
+			terrain_surface = "snow"
+		"neon":
+			terrain_surface = "concrete"
+		"desert":
+			terrain_surface = "sand"
+		_:
+			terrain_surface = "grass"
+	SurfaceDatabase.apply_surface_metadata(terrain_body, terrain_surface)
 	var terrain_shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(terrain_mesh.get_faces())
@@ -153,6 +166,23 @@ func _build_water() -> void:
 	water.material_override = shader_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	var water_area := Area3D.new()
+	water_area.name = "Coastal_Water_Physics_Area"
+	water_area.collision_layer = 2
+	water_area.collision_mask = 0
+	water_area.monitoring = false
+	water_area.monitorable = true
+	water_area.set_meta("water_surface", true)
+	water_area.set_meta("water_surface_y", -0.50)
+	water_area.set_meta("water_origin", Vector3(630.0, -0.50, 0.0))
+	SurfaceDatabase.apply_surface_metadata(water_area, "water")
+	var water_volume := CollisionShape3D.new()
+	var water_shape := BoxShape3D.new()
+	water_shape.size = Vector3(500.0, 2.2, 560.0)
+	water_volume.shape = water_shape
+	water_volume.position = Vector3(630.0, -1.60, 0.0)
+	water_area.add_child(water_volume)
+	add_child(water_area)
 
 func _build_palms() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -189,6 +219,19 @@ func _build_palms() -> void:
 		crowns.multimesh.set_instance_transform(i, crown_transform)
 	add_child(trunks)
 	add_child(crowns)
+	var palm_collisions := StaticBody3D.new()
+	palm_collisions.name = "Palm_Trunk_Collisions"
+	var palm_shape := CylinderShape3D.new()
+	palm_shape.radius = 0.22
+	palm_shape.height = 5.4
+	for i in range(220):
+		var transform: Transform3D = trunks.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		collision.shape = palm_shape
+		collision.transform = transform
+		palm_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(palm_collisions, "wood")
+	add_child(palm_collisions)
 
 func _make_palm_fronds() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -245,6 +288,19 @@ func _build_pine_forest() -> void:
 		var position := Vector3(cos(angle) * radius, 1.6 * scale_factor, sin(angle) * radius)
 		forest.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(scale_factor, scale_factor, scale_factor)), position))
 	add_child(forest)
+	var pine_collisions := StaticBody3D.new()
+	pine_collisions.name = "Pine_Trunk_Collisions"
+	var pine_shape := CylinderShape3D.new()
+	pine_shape.radius = 0.42
+	pine_shape.height = 5.8
+	for i in range(260):
+		var transform: Transform3D = forest.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		collision.shape = pine_shape
+		collision.transform = transform
+		pine_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(pine_collisions, "wood")
+	add_child(pine_collisions)
 
 func _build_desert_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -266,6 +322,19 @@ func _build_desert_rocks() -> void:
 		var basis := Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(size * 1.4, size * 0.8, size))
 		rocks.multimesh.set_instance_transform(i, Transform3D(basis, pos))
 	add_child(rocks)
+	var rock_collisions := StaticBody3D.new()
+	rock_collisions.name = "Desert_Rock_Collisions"
+	for i in range(190):
+		var transform: Transform3D = rocks.multimesh.get_instance_transform(i)
+		var scale := transform.basis.get_scale()
+		var collision := CollisionShape3D.new()
+		var rock_shape := SphereShape3D.new()
+		rock_shape.radius = maxf(scale.x, maxf(scale.y, scale.z)) * 0.82
+		collision.shape = rock_shape
+		collision.position = transform.origin
+		rock_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(rock_collisions, "rock")
+	add_child(rock_collisions)
 
 func _build_neon_city() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -288,6 +357,20 @@ func _build_neon_city() -> void:
 		var basis := Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(width, height, width))
 		buildings.multimesh.set_instance_transform(i, Transform3D(basis, pos))
 	add_child(buildings)
+	var building_collisions := StaticBody3D.new()
+	building_collisions.name = "Neon_Building_Collisions"
+	for i in range(120):
+		var transform: Transform3D = buildings.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		var scale := transform.basis.get_scale()
+		box_shape.size = scale
+		collision.shape = box_shape
+		collision.position = transform.origin
+		collision.rotation = transform.basis.orthonormalized().get_euler()
+		building_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(building_collisions, "concrete")
+	add_child(building_collisions)
 	var glow_material := StandardMaterial3D.new()
 	glow_material.albedo_color = Color(0.03, 0.55, 0.95)
 	glow_material.emission_enabled = true
@@ -339,6 +422,18 @@ func _build_mountains() -> void:
 		mountain.rotation.y = rng.randf_range(0, TAU)
 		mountain.scale = Vector3(rng.randf_range(0.7, 1.6), 1.0, rng.randf_range(0.7, 1.6))
 		mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mountain_body := StaticBody3D.new()
+		mountain_body.name = "Mountain_Collision_%02d" % i
+		var mountain_shape := CollisionShape3D.new()
+		var cylinder_shape := CylinderShape3D.new()
+		cylinder_shape.radius = cone.bottom_radius * (mountain.scale.x + mountain.scale.z) * 0.5
+		cylinder_shape.height = cone.height * mountain.scale.y
+		mountain_shape.shape = cylinder_shape
+		mountain_body.position = mountain.position
+		mountain_body.rotation = mountain.rotation
+		mountain_body.add_child(mountain_shape)
+		SurfaceDatabase.apply_surface_metadata(mountain_body, "rock")
+		add_child(mountain_body)
 		mountain.visibility_range_begin = 360.0
 		mountain.visibility_range_begin_margin = 80.0
 		add_child(mountain)

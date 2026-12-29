@@ -87,6 +87,7 @@ func _initialize() -> void:
 		var has_ford_used_metal_maps := false
 		var has_ford_rubber_maps := false
 		var has_bugatti_tyre_normal := false
+		var procedural_pbr_map_count := 0
 
 		for mesh_node in meshes:
 			var mesh_instance := mesh_node as MeshInstance3D
@@ -98,6 +99,9 @@ func _initialize() -> void:
 				var material: Material = mesh_instance.get_active_material(surface_index)
 				if material is StandardMaterial3D:
 					var pbr: StandardMaterial3D = material as StandardMaterial3D
+					for texture in [pbr.albedo_texture, pbr.normal_texture, pbr.roughness_texture]:
+						if texture != null and str(texture.resource_name).begins_with("Generated PBR "):
+							procedural_pbr_map_count += 1
 					var label := pbr.resource_name.to_lower()
 					if label.is_empty():
 						label = mesh_instance.mesh.surface_get_name(surface_index).to_lower()
@@ -136,7 +140,12 @@ func _initialize() -> void:
 			push_error("Bugatti tyre material is missing its normal map.")
 			quit(1)
 			return
+		if ("bugatti" in lower_path or "ford" in lower_path) and procedural_pbr_map_count == 0:
+			push_error("Vehicle has untextured source materials but no procedural PBR detail fallbacks were assigned: " + model_path)
+			quit(1)
+			return
 
+		print("Vehicle PBR fallback maps applied: ", model_path, " (", procedural_pbr_map_count, " generated maps)")
 		print("Vehicle material checks OK: ", model_path)
 		print("Vehicle scene OK: ", model_path, " (", valid_surface_count, " mesh surfaces; ", seen_materials.size(), " unique materials)")
 	quit(0)
