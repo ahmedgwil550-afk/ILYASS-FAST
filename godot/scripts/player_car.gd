@@ -520,7 +520,7 @@ func _apply_wheel_forces(delta: float) -> void:
 
 	# Aerodynamic drag, downforce and lateral aerodynamic stability use
 	# velocity relative to the moving air mass.
-	Aerodynamics.apply_to(self, linear_velocity - wind_velocity, -global_transform.basis.z)
+	Aerodynamics.apply_to(self, linear_velocity - wind_velocity, -global_transform.basis.z, physics_profile)
 	last_speed = speed
 
 func _apply_anti_roll_bar(left_index: int, right_index: int, stiffness: float) -> void:
