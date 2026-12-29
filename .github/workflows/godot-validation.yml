@@ -7,51 +7,63 @@ on:
     branches: [main, "feat/**"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Install Node.js for legacy regression suite
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run existing WebGL regression tests
+      - name: Run legacy WebGL regression tests
         run: node --test tests/*.test.js
-      - name: Download Godot 4.8 stable
+      - name: Install Godot 4.8 and a software Vulkan driver
         run: |
-          curl -L --fail --retry 3 \
-            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
-            -o /tmp/godot.zip
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 fonts-dejavu-core > /dev/null
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
-          chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
-      - name: Download all three vehicle source assets from the Mercedes release
-        run: bash scripts/fetch_vehicle_assets.sh
-      - name: Audit original vehicle textures and build contact sheet
+          echo "GODOT=/tmp/godot-bin/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Fetch vehicles and add-ons
         run: |
-          python3 -m pip install --quiet Pillow
-          python3 scripts/audit_vehicle_textures.py
-      - name: Import GLB and FBX assets and fail on GDScript errors
-        shell: bash
+          bash scripts/fetch_vehicle_assets.sh
+          bash scripts/fetch_addons.sh
+      - name: Import the project
         run: |
           set -o pipefail
-          GODOT_LOG="$(mktemp)"
-          /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee "$GODOT_LOG"
-          if grep -q "SCRIPT ERROR:" "$GODOT_LOG"; then
-            echo "::error::Godot reported GDScript errors during project import."
-            exit 1
-          fi
-          rm -f "$GODOT_LOG"
-      - name: Verify all three imported vehicle scenes contain renderable meshes
-        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
-      - name: Upload vehicle texture audit
+          "$GODOT" --headless --path godot --import > /tmp/import1.log 2>&1 || true
+          "$GODOT" --headless --path godot --import 2>&1 | tee /tmp/import.log
+          if grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" /tmp/import.log; then exit 1; fi
+      - name: Run game tests
+        run: |
+          set -o pipefail
+          timeout 900 "$GODOT" --headless --path godot --script res://tests/run_tests.gd 2>&1 | tee /tmp/tests.log
+          if grep -E "SCRIPT ERROR|Parse Error" /tmp/tests.log; then exit 1; fi
+          grep -q "RESULT: 0 failures" /tmp/tests.log
+      - name: Render every map and take screenshots
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: vehicle-texture-audit
-          path: build/vehicle-texture-audit/
-          retention-days: 7
-          if-no-files-found: warn
+        run: |
+          mkdir -p shots
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot --rendering-driver vulkan --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" > shots/render.log 2>&1 || echo "render exit $?" >> shots/render.log
+          tail -n 120 shots/render.log
+          cp /tmp/import.log shots/import.log 2>/dev/null || true
+          cp /tmp/tests.log shots/tests.log 2>/dev/null || true
+      - name: Publish screenshots to a branch
+        if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b ci-screenshots
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Screenshots from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" ci-screenshots
+      - name: Fail if the render tour did not finish
+        run: |
+          grep -q "TOUR COMPLETE" shots/render.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" shots/render.log; then exit 1; fi

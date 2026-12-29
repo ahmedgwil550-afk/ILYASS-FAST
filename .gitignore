@@ -5,3 +5,6 @@ shots/
 .godot/
 **/.godot/
 *.tmp
+godot/addons/
+godot/effects/
+godot/assets/vehicles/

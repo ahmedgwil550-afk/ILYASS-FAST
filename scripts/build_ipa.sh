@@ -12,7 +12,10 @@ command -v xcodebuild >/dev/null || { echo "Xcode command line tools are require
 
 # The iOS package must contain the Godot game, not the old WebGL wrapper.
 bash scripts/fetch_vehicle_assets.sh
-"$GODOT_BIN" --headless --editor --path godot --quit
+bash scripts/fetch_addons.sh
+# import twice: the first pass registers the native add-ons, the second uses them
+"$GODOT_BIN" --headless --path godot --import || true
+"$GODOT_BIN" --headless --path godot --import
 
 mkdir -p dist
 rm -rf dist/ILYASS-FAST-ios.zip dist/xcode dist/derived dist/Payload dist/ILYASS-FAST.ipa
