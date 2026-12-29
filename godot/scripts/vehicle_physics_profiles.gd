@@ -12,8 +12,8 @@ const PROFILES := {
 		"gear_ratios": [2.85, 2.05, 1.60, 1.32, 1.13, 0.96],
 		"torque_rpm": [950.0, 1600.0, 2400.0, 3200.0, 4200.0, 5200.0, 6200.0, 7000.0, 7600.0],
 		"torque_nm": [285.0, 390.0, 490.0, 565.0, 625.0, 640.0, 610.0, 555.0, 470.0],
-		"brake_front_bias": 0.67, "max_steer": 0.55,
-		"drag_coefficient": 0.37, "frontal_area": 2.05, "downforce_coefficient": 2.7
+		"brake_front_bias": 0.67, "brake_torque_max": 3950.0, "max_steer": 0.55,
+		"drag_coefficient": 0.37, "frontal_area": 2.05, "downforce_coefficient": 2.7, "downforce_area": 2.35
 	},
 	"bugatti": {
 		"mass": 1888.0, "chassis_size": Vector3(2.05, 0.58, 4.46),
@@ -25,8 +25,8 @@ const PROFILES := {
 		"gear_ratios": [3.13, 2.19, 1.63, 1.29, 1.03, 0.84],
 		"torque_rpm": [1000.0, 1600.0, 2200.0, 3000.0, 4000.0, 5000.0, 6000.0, 6500.0],
 		"torque_nm": [650.0, 850.0, 1050.0, 1250.0, 1250.0, 1200.0, 1050.0, 850.0],
-		"brake_front_bias": 0.64, "max_steer": 0.50,
-		"drag_coefficient": 0.39, "frontal_area": 2.16, "downforce_coefficient": 1.55
+		"brake_front_bias": 0.64, "brake_torque_max": 4650.0, "max_steer": 0.50,
+		"drag_coefficient": 0.39, "frontal_area": 2.16, "downforce_coefficient": 1.55, "downforce_area": 1.9
 	},
 	"ford": {
 		"mass": 1385.0, "chassis_size": Vector3(1.98, 0.50, 4.25),
@@ -38,8 +38,8 @@ const PROFILES := {
 		"gear_ratios": [2.95, 2.10, 1.58, 1.30, 1.08, 0.91],
 		"torque_rpm": [900.0, 1600.0, 2500.0, 3400.0, 4500.0, 5600.0, 6500.0, 7200.0],
 		"torque_nm": [300.0, 410.0, 520.0, 610.0, 675.0, 690.0, 640.0, 540.0],
-		"brake_front_bias": 0.66, "max_steer": 0.54,
-		"drag_coefficient": 0.36, "frontal_area": 2.12, "downforce_coefficient": 2.1
+		"brake_front_bias": 0.66, "brake_torque_max": 4100.0, "max_steer": 0.54,
+		"drag_coefficient": 0.36, "frontal_area": 2.12, "downforce_coefficient": 2.1, "downforce_area": 2.25
 	}
 }
 
