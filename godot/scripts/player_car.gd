@@ -196,17 +196,48 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 			group["count"] = count + 1
 			groups[group_index] = group
 
-	# Front wheels are at positive local Z for these FBX sources; left wheels
-	# are at negative local X. Keep the same four-wheel order as the physics rays.
-	groups.sort_custom(func(a, b):
-		var ac: Vector3 = a["center"]
-		var bc: Vector3 = b["center"]
-		var a_front := ac.z > 0.0
-		var b_front := bc.z > 0.0
-		if a_front != b_front:
-			return a_front
-		return ac.x < bc.x
-	)
+	# Normalize three-part FBX exports: two single-side wheel meshes plus
+	# one wide centreline mesh containing the paired tyres on the other axle.
+	if groups.size() == 3:
+		var centreline_index := -1
+		var side_indices: Array[int] = []
+		for i in range(groups.size()):
+			var center: Vector3 = groups[i]["center"]
+			if absf(center.x) < 0.25:
+				centreline_index = i
+			else:
+				side_indices.append(i)
+		if centreline_index >= 0 and side_indices.size() == 2:
+			var left_index := side_indices[0]
+			var right_index := side_indices[1]
+			var left_center: Vector3 = groups[left_index]["center"]
+			var right_center: Vector3 = groups[right_index]["center"]
+			if left_center.x > right_center.x:
+				var swap_index := left_index
+				left_index = right_index
+				right_index = swap_index
+			var ordered_groups: Array[Dictionary] = []
+			ordered_groups.append(groups[left_index])
+			ordered_groups.append(groups[right_index])
+			ordered_groups.append(groups[centreline_index])
+			groups = ordered_groups
+		else:
+			groups.sort_custom(func(a, b):
+				var ac: Vector3 = a["center"]
+				var bc: Vector3 = b["center"]
+				if absf(ac.z - bc.z) > 0.25:
+					return ac.z > bc.z
+				return ac.x < bc.x
+			)
+	else:
+		# Four separate wheel meshes: sort by axle then side.
+		groups.sort_custom(func(a, b):
+			var ac: Vector3 = a["center"]
+			var bc: Vector3 = b["center"]
+			if absf(ac.z - bc.z) > 0.25:
+				return ac.z > bc.z
+			return ac.x < bc.x
+		)
 	if groups.size() > 4:
 		groups.resize(4)
 	for i in range(groups.size()):
@@ -219,11 +250,11 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		for mesh_node in group["meshes"]:
 			(mesh_node as MeshInstance3D).reparent(pivot, true)
 
-	# Some FBX exports merge both rear tyres into one MeshInstance3D centred
-	# on the rear axle. Reuse that shared axle pivot for both rear physics wheels.
-	if groups.size() == 3:
-		var rear_center: Vector3 = groups[2]["center"]
-		if rear_center.x > -0.25 and rear_center.x < 0.25 and rear_center.z < 0.0:
+	# The third group is a combined axle mesh that carries two tyres. Both
+	# rear physics wheels drive the same visual pivot at their average omega.
+	if groups.size() == 3 and wheel_pivots.size() == 3:
+		var centreline: Vector3 = groups[2]["center"]
+		if absf(centreline.x) < 0.25:
 			wheel_pivots.append(wheel_pivots[2])
 	print("FBX_WHEEL_SUMMARY|vehicle=", car_model_path.get_file(), "|groups=", groups.size(), "|pivots=", wheel_pivots.size())
 	if wheel_pivots.size() != 4:
