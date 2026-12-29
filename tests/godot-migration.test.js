@@ -263,7 +263,7 @@ test('vehicle simulation has per-wheel tire, thermal, brake and aero systems wit
   const aero = read('godot/scripts/vehicle_aerodynamics.gd');
   const profiles = read('godot/scripts/vehicle_physics_profiles.gd');
   assert.ok(tire.includes('_magic_formula'));
-  assert.ok(tire.includes('combined-slip friction ellipse'));
+  assert.ok(tire.includes('Combined-slip friction ellipse'));
   assert.ok(car.includes('wheel_angular_speeds'));
   assert.ok(car.includes('tyre_temperatures'));
   assert.ok(car.includes('tyre_wear'));
