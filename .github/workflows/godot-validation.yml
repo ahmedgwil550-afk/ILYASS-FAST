@@ -37,6 +37,9 @@ jobs:
           set -o pipefail
           "$GODOT" --headless --path godot --import > /tmp/import1.log 2>&1 || true
           "$GODOT" --headless --path godot --import 2>&1 | tee /tmp/import.log
+          # load every script on its own, so all parse errors show in one run
+          timeout 600 "$GODOT" --headless --path godot --script res://tests/check_scripts.gd 2>&1 | tee -a /tmp/import.log
+          grep -q "SCRIPT CHECK: 0 broken" /tmp/import.log
           if grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" /tmp/import.log; then exit 1; fi
       - name: Run game tests
         run: |

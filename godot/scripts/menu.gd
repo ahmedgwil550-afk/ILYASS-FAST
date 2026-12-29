@@ -129,7 +129,7 @@ func garage(shown: String) -> void:
 		var names := {"engine": "المحرك", "tyres": "الإطارات", "nitro": "النيترو"}
 		for part in career.UPGRADES:
 			var current: int = career.level(shown, part)
-			var maxed := current >= career.UPGRADE_PRICE.size()
+			var maxed: bool = current >= career.UPGRADE_PRICE.size()
 			var text: String = "%s  %s  %s" % [names[part], "●".repeat(current) + "○".repeat(3 - current), "أقصى" if maxed else str(career.UPGRADE_PRICE[current])]
 			var button := _button(box, text, "upgrade", [shown, part], 46)
 			button.disabled = maxed or career.state.coins < career.UPGRADE_PRICE[mini(current, 2)]

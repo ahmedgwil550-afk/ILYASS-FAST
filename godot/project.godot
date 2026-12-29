@@ -52,7 +52,7 @@ gdscript/warnings/untyped_declaration=0
 gdscript/warnings/integer_division=0
 
 [editor_plugins]
-enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg", "res://addons/effekseer/plugin.cfg")
+enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
 
 [importer_defaults]
 texture={

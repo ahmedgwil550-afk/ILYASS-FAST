@@ -33,6 +33,8 @@ rm -rf "$EFFECTS"
 mkdir -p "$EFFECTS"
 cp -R "$TMP/efk-repo/Demo/effects/effect-materials" "$EFFECTS/effect-materials"
 find "$EFFECTS" -name '*.import' -delete
+# the .fbx files are editor sources; the effects load the .efkmodel files
+find "$EFFECTS" -iname '*.fbx' -delete
 cp "$TMP/efk-repo/LICENSE" "$EFFECTS/LICENSE-Effekseer.txt" 2>/dev/null || true
 test -s "$EFFECTS/effect-materials/ef_fire02.efkefc"
 echo "Add-ons ready: $(ls "$ADDONS" | tr '\n' ' ')"

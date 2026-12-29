@@ -18,29 +18,26 @@ bash scripts/fetch_addons.sh
 "$GODOT_BIN" --headless --path godot --import
 
 mkdir -p dist
-rm -rf dist/ILYASS-FAST-ios.zip dist/xcode dist/derived dist/Payload dist/ILYASS-FAST.ipa
-"$GODOT_BIN" --headless --path godot --export-release "iOS" "$ROOT/dist/ILYASS-FAST-ios.zip"
-test -s dist/ILYASS-FAST-ios.zip
-mkdir -p dist/xcode
-unzip -q dist/ILYASS-FAST-ios.zip -d dist/xcode
+rm -rf dist/ios-export dist/derived dist/Payload dist/ILYASS-FAST.ipa
+mkdir -p dist/ios-export
+# The preset writes the Xcode project only; Xcode then builds it unsigned and
+# Sideloadly / AltStore sign the IPA with the player's own Apple ID.
+"$GODOT_BIN" --headless --path godot --export-release "iOS" "$ROOT/dist/ios-export/ILYASS-FAST-ios"
 
-XCODEPROJ="$(find dist/xcode -maxdepth 4 -name '*.xcodeproj' -print -quit)"
+XCODEPROJ="$(find "$ROOT/dist/ios-export" -maxdepth 4 -type d -name '*.xcodeproj' -print -quit)"
 if [[ -z "$XCODEPROJ" ]]; then
   echo "Godot iOS export did not produce an Xcode project." >&2
-  find dist/xcode -maxdepth 3 -type f -print
+  find "$ROOT/dist/ios-export" -maxdepth 4 -print >&2
   exit 1
 fi
-SCHEME="$(xcodebuild -list -project "$XCODEPROJ" 2>/dev/null | awk '/Schemes:/{getline; sub(/^[[:space:]]+/, ""); print; exit}')"
-if [[ -z "$SCHEME" ]]; then
-  echo "Could not detect the exported Xcode scheme." >&2
-  exit 1
-fi
+SCHEME="$(basename "$XCODEPROJ" .xcodeproj)"
 
 xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
-  -derivedDataPath "$ROOT/dist/derived" CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath "$ROOT/dist/derived" \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
-APP_PATH="$(find dist/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
+APP_PATH="$(find "$ROOT/dist/derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
 if [[ -z "$APP_PATH" ]]; then
   echo "Xcode completed without producing an iOS app bundle." >&2
   exit 1
@@ -51,3 +48,5 @@ cp -R "$APP_PATH" dist/Payload/
 test -s dist/ILYASS-FAST.ipa
 echo "Unsigned Godot iOS package created:"
 ls -lh dist/ILYASS-FAST.ipa
+# what went into the app: binary, game pack and native add-on libraries
+ls -lhR "$APP_PATH" | head -60
