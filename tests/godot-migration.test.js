@@ -385,5 +385,5 @@ test('Mercedes GLB and Bugatti/Ford FBX wheels follow simulated wheel angular sp
   assert.ok(car.includes('pivot.rotation.z = visual_angle'));
   assert.ok(car.includes('wheel_pivots.size() != 4'));
   assert.ok(!car.includes('absf(center_local.z) < 0.45'), 'FBX wheel recognition must allow rims whose pivot lies near longitudinal centre');
-  assert.ok(ts.includes('var centreline_index := -1'));
+  assert.ok(car.includes('var centreline_index := -1'));
 });
