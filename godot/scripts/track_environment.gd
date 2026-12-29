@@ -86,6 +86,11 @@ func _build_ground(track_points: Array[Vector3]) -> void:
 	add_child(ground)
 	var terrain_body := StaticBody3D.new()
 	terrain_body.name = "Terrain_Height_Collision"
+	terrain_body.set_meta("surface_grip", 0.72 if theme_id != "atlas" else 0.62)
+	var terrain_physics := PhysicsMaterial.new()
+	terrain_physics.friction = 0.78 if theme_id != "atlas" else 0.66
+	terrain_physics.bounce = 0.0
+	terrain_body.physics_material_override = terrain_physics
 	var terrain_shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(terrain_mesh.get_faces())
@@ -153,6 +158,20 @@ func _build_water() -> void:
 	water.material_override = shader_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	var water_area := Area3D.new()
+	water_area.name = "Coastal_Water_Physics_Area"
+	water_area.collision_layer = 2
+	water_area.collision_mask = 0
+	water_area.monitoring = false
+	water_area.monitorable = true
+	water_area.set_meta("water_surface", true)
+	var water_volume := CollisionShape3D.new()
+	var water_shape := BoxShape3D.new()
+	water_shape.size = Vector3(500.0, 1.5, 560.0)
+	water_volume.shape = water_shape
+	water_volume.position = Vector3(630.0, -1.15, 0.0)
+	water_area.add_child(water_volume)
+	add_child(water_area)
 
 func _build_palms() -> void:
 	var rng := RandomNumberGenerator.new()
