@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PlayerCar = preload("res://scripts/player_car.gd")
+
 func _initialize() -> void:
 	call_deferred("_run_vehicle_runtime_test")
 
@@ -24,7 +26,7 @@ func _run_vehicle_runtime_test() -> void:
 	for frame in range(120):
 		await physics_frame
 
-	var player: RigidBody3D = game.player
+	var player: PlayerCar = game.player
 	var start_point: Vector3 = game.track_data.points[0]
 	var height_above_track := player.global_position.y - start_point.y
 	var grounded_wheels := 0
