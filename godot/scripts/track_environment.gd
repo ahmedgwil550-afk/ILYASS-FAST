@@ -324,13 +324,14 @@ func _build_desert_rocks() -> void:
 	add_child(rocks)
 	var rock_collisions := StaticBody3D.new()
 	rock_collisions.name = "Desert_Rock_Collisions"
-	var rock_shape := SphereShape3D.new()
-	rock_shape.radius = 1.0
 	for i in range(190):
 		var transform: Transform3D = rocks.multimesh.get_instance_transform(i)
+		var scale := transform.basis.get_scale()
 		var collision := CollisionShape3D.new()
+		var rock_shape := SphereShape3D.new()
+		rock_shape.radius = maxf(scale.x, maxf(scale.y, scale.z)) * 0.82
 		collision.shape = rock_shape
-		collision.transform = transform
+		collision.position = transform.origin
 		rock_collisions.add_child(collision)
 	SurfaceDatabase.apply_surface_metadata(rock_collisions, "rock")
 	add_child(rock_collisions)
@@ -362,9 +363,11 @@ func _build_neon_city() -> void:
 		var transform: Transform3D = buildings.multimesh.get_instance_transform(i)
 		var collision := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
-		box_shape.size = Vector3.ONE
+		var scale := transform.basis.get_scale()
+		box_shape.size = scale
 		collision.shape = box_shape
-		collision.transform = transform
+		collision.position = transform.origin
+		collision.rotation = transform.basis.orthonormalized().get_euler()
 		building_collisions.add_child(collision)
 	SurfaceDatabase.apply_surface_metadata(building_collisions, "concrete")
 	add_child(building_collisions)
@@ -423,10 +426,9 @@ func _build_mountains() -> void:
 		mountain_body.name = "Mountain_Collision_%02d" % i
 		var mountain_shape := CollisionShape3D.new()
 		var cylinder_shape := CylinderShape3D.new()
-		cylinder_shape.radius = cone.bottom_radius * mountain.scale.x
+		cylinder_shape.radius = cone.bottom_radius * (mountain.scale.x + mountain.scale.z) * 0.5
 		cylinder_shape.height = cone.height * mountain.scale.y
 		mountain_shape.shape = cylinder_shape
-		mountain_shape.position = Vector3(0, cone.height * 0.5 - 1.0, 0)
 		mountain_body.position = mountain.position
 		mountain_body.rotation = mountain.rotation
 		mountain_body.add_child(mountain_shape)
