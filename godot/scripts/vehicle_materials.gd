@@ -39,7 +39,7 @@ static func _apply_finish(material: StandardMaterial3D, label: String) -> void:
 		material.clearcoat_enabled = true
 		material.clearcoat = 0.62
 		material.clearcoat_roughness = 0.17
-	elif "rim" in label or "brake" in label or "caliper" in label or "steel" in label or "metal" in label or "cromium" in label or "chrom" in label:
+	elif "rim" in label or "wheel" in label or "brake" in label or "caliper" in label or "steel" in label or "iron" in label or "metal" in label or "cromium" in label or "chrom" in label:
 		material.metallic = maxf(material.metallic, 0.82)
 		material.roughness = clampf(material.roughness, 0.18, 0.36)
 	elif "paint" in label or "body" in label or "livery" in label or "exterior" in label:
@@ -137,10 +137,16 @@ static func _make_procedural_detail_maps(kind: String) -> Dictionary:
 			albedo_image.set_pixel(x, y, Color(albedo_value, albedo_value, albedo_value))
 			normal_image.set_pixel(x, y, Color(normal.x * 0.5 + 0.5, normal.y * 0.5 + 0.5, normal.z * 0.5 + 0.5))
 			roughness_image.set_pixel(x, y, Color(roughness_value, roughness_value, roughness_value))
+	var albedo_map := ImageTexture.create_from_image(albedo_image)
+	var normal_map := ImageTexture.create_from_image(normal_image)
+	var roughness_map := ImageTexture.create_from_image(roughness_image)
+	albedo_map.resource_name = "Generated PBR " + kind + " albedo"
+	normal_map.resource_name = "Generated PBR " + kind + " normal"
+	roughness_map.resource_name = "Generated PBR " + kind + " roughness"
 	var result := {
-		"albedo": ImageTexture.create_from_image(albedo_image),
-		"normal": ImageTexture.create_from_image(normal_image),
-		"roughness": ImageTexture.create_from_image(roughness_image)
+		"albedo": albedo_map,
+		"normal": normal_map,
+		"roughness": roughness_map
 	}
 	_procedural_detail_cache[kind] = result
 	return result
