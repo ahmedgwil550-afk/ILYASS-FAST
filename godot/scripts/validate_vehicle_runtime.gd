@@ -58,17 +58,39 @@ func _run_full_physics_suite() -> void:
 			quit(1)
 			return
 
+		# Straight, collision-backed asphalt runway isolates braking physics
+		# from cornering and prevents the car leaving the curved racing line.
+		var runway := StaticBody3D.new()
+		runway.name = "Runtime_Physics_Test_Runway"
+		runway.collision_layer = 1
+		runway.collision_mask = 1
+		runway.set_meta("surface_type", "asphalt")
+		runway.set_meta("surface_grip", 1.18)
+		runway.set_meta("rolling_resistance", 0.014)
+		var runway_shape := CollisionShape3D.new()
+		var runway_box := BoxShape3D.new()
+		runway_box.size = Vector3(56.0, 0.5, 300.0)
+		runway_shape.shape = runway_box
+		runway.add_child(runway_shape)
+		var race_forward := -player.global_transform.basis.z.normalized()
+		var runway_center := start_point + race_forward * 70.0 + Vector3.UP * (0.14 - 0.25)
+		runway.global_transform = Transform3D(Basis(Vector3.UP, player.global_rotation.y), runway_center)
+		game.add_child(runway)
+		await physics_frame
+
 		# Dynamic longitudinal test: throttle must accelerate the chassis
-		# through tire contact forces for each vehicle's own mass and torque map.
+		# through four real wheel/tire contact patches.
+		player.linear_velocity = Vector3.ZERO
+		player.angular_velocity = Vector3.ZERO
 		player.set_physics_inputs(0.0, 1.0, 0.0)
-		for frame in range(180):
+		for frame in range(120):
 			await physics_frame
 		player.set_physics_inputs(0.0, 0.0, 0.0)
 		var driven_speed := player.linear_velocity.length()
+		var driven_forward_speed := player.linear_velocity.dot(race_forward)
 		var driven_distance := player.global_position.distance_to(start_position)
-		var forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
-		if driven_speed < 5.0 or driven_distance < 3.0:
-			push_error("VEHICLE_RUNTIME_TEST: %s did not accelerate (speed=%.2f forward=%.2f distance=%.2f)" % [vehicle_id, driven_speed, forward_speed, driven_distance])
+		if driven_speed < 5.0 or driven_forward_speed < 4.0 or driven_distance < 3.0:
+			push_error("VEHICLE_RUNTIME_TEST: %s did not accelerate on runway (speed=%.2f forward=%.2f distance=%.2f)" % [vehicle_id, driven_speed, driven_forward_speed, driven_distance])
 			quit(1)
 			return
 		if player.engine_rpm <= 950.0:
@@ -76,30 +98,18 @@ func _run_full_physics_suite() -> void:
 			quit(1)
 			return
 
-		# Braking test: service brake must materially reduce speed.
-		print("BRAKE_DIAG_BEGIN car=%s before_speed=%.3f forward=%.3f accel_action=%.2f throttle_state=%.2f wheel_omega=%s" % [
-			vehicle_id, driven_speed, forward_speed, Input.get_action_strength("accelerate"), player.throttle_input, str(player.wheel_angular_speeds)
-		])
+		# Apply service brakes with the throttle explicitly at zero.
 		player.set_physics_inputs(0.0, 0.0, 1.0)
 		for frame in range(120):
 			await physics_frame
-		var brake_action_strength := player.brake_input
-		var throttle_action_strength := player.throttle_input
-		var brake_state := player.brake_input
-		var throttle_state := player.throttle_input
-		var wheel_speeds_at_brake := str(player.wheel_angular_speeds)
-		var abs_state := player.abs_active
-		player.set_physics_inputs(0.0, 0.0, 0.0)
 		var braked_speed := player.linear_velocity.length()
-		var braked_forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
-		print("BRAKE_DIAG_END car=%s after_speed=%.3f forward=%.3f brake_action=%.2f brake_state=%.2f throttle_action=%.2f throttle_state=%.2f wheel_omega=%s ABS=%s" % [
-			vehicle_id, braked_speed, braked_forward_speed, brake_action_strength, brake_state, throttle_action_strength, throttle_state, wheel_speeds_at_brake, str(abs_state)
-		])
-		if braked_speed >= driven_speed * 0.88:
-			push_error("VEHICLE_RUNTIME_TEST: %s brakes failed (before=%.2f forward_before=%.2f after=%.2f forward_after=%.2f)" % [vehicle_id, driven_speed, forward_speed, braked_speed, braked_forward_speed])
+		var braked_forward_speed := player.linear_velocity.dot(race_forward)
+		var brake_wheel_rotation := player.wheel_angular_speeds.duplicate()
+		player.set_physics_inputs(0.0, 0.0, 0.0)
+		if braked_speed >= driven_speed * 0.82 or braked_forward_speed >= driven_forward_speed * 0.82:
+			push_error("VEHICLE_RUNTIME_TEST: %s service brakes failed on runway (before=%.2f forward=%.2f after=%.2f forward_after=%.2f omega=%s)" % [vehicle_id, driven_speed, driven_forward_speed, braked_speed, braked_forward_speed, str(brake_wheel_rotation)])
 			quit(1)
 			return
-
 		var old_gear: int = player.get_gear()
 		player.shift_gear(1)
 		if player.get_gear() != mini(old_gear + 1, 6):
