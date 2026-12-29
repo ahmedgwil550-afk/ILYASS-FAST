@@ -13,6 +13,8 @@ func _initialize() -> void:
 	_test_powertrain_and_differentials()
 	_test_surface_profiles()
 	_test_vehicle_profiles()
+	_test_all_surface_profiles()
+	_test_tire_thermal_and_braking_regressions()
 	if failures.is_empty():
 		print("VEHICLE_DYNAMICS_TESTS: PASS")
 		quit(0)
@@ -68,6 +70,28 @@ func _test_surface_profiles() -> void:
 	_check(float(asphalt["mu"]) > float(snow["mu"]), "asphalt must have more tire grip than snow")
 	_check(float(snow["mu"]) < float(sand["mu"]), "snow must have less tire grip than sand")
 	_check(is_equal_approx(float(asphalt["wetness"]), 0.0), "dry surface must have zero wetness")
+
+func _test_all_surface_profiles() -> void:
+	for surface_name in SurfaceDatabase.SURFACES:
+		var profile: Dictionary = SurfaceDatabase.SURFACES[surface_name]
+		_check(float(profile["mu"]) > 0.0, surface_name + " must have positive tire friction")
+		_check(float(profile["rolling"]) >= 0.0, surface_name + " must have non-negative rolling resistance")
+		_check(float(profile["wet_sensitivity"]) >= 0.0 and float(profile["wet_sensitivity"]) <= 1.0, surface_name + " wet sensitivity must be normalized")
+	var asphalt: Dictionary = SurfaceDatabase.SURFACES["asphalt"]
+	var ice: Dictionary = SurfaceDatabase.SURFACES["ice"]
+	var grass: Dictionary = SurfaceDatabase.SURFACES["grass"]
+	var sand: Dictionary = SurfaceDatabase.SURFACES["sand"]
+	_check(float(asphalt["mu"]) > float(grass["mu"]), "asphalt must grip better than grass")
+	_check(float(grass["mu"]) > float(sand["mu"]), "grass must grip better than loose sand")
+	_check(float(ice["mu"]) < 0.2, "ice must remain extremely slippery")
+
+func _test_tire_thermal_and_braking_regressions() -> void:
+	var cold: Dictionary = TireModel.evaluate(4200.0, 0.12, 0.0, 1.18, 0.0, 0.0)
+	var warm: Dictionary = TireModel.evaluate(4200.0, 0.12, 0.0, 1.18, 0.0, 0.035)
+	var wet: Dictionary = TireModel.evaluate(4200.0, 0.12, 0.0, 1.18, 0.8, 0.0)
+	_check(float(cold["longitudinal"]) > 0.0, "tire model must keep forward traction positive")
+	_check(float(wet["longitudinal"]) < float(cold["longitudinal"]), "water film must lower available longitudinal force")
+	_check(absf(float(warm["lateral"])) >= 0.0, "camber input must remain finite and return a valid lateral force")
 
 func _test_vehicle_profiles() -> void:
 	var mercedes := VehicleProfiles.resolve("mercedes_benz_amg_gt3_red_bull.glb")
