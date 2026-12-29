@@ -29,6 +29,7 @@ var front_anti_roll_rate := 9200.0
 var rear_anti_roll_rate := 7600.0
 var front_steer_max := 0.55
 var brake_front_bias := 0.67
+var brake_torque_max := 3950.0
 var steering_input := 0.0
 var throttle_input := 0.0
 var brake_input := 0.0
@@ -48,6 +49,7 @@ var wheel_surface_grip: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var tyre_temperatures: Array[float] = [78.0, 78.0, 78.0, 78.0]
 var tyre_wear: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var brake_temperatures: Array[float] = [80.0, 80.0, 80.0, 80.0]
+var abs_pressure_scale: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var abs_active := false
 var traction_control_active := false
 var weather_wetness := 0.0
@@ -84,6 +86,7 @@ func configure(points: Array[Vector3], ai_mode: bool = false, theme: String = "c
 	rear_anti_roll_rate = float(physics_profile["rear_anti_roll"])
 	front_steer_max = float(physics_profile["max_steer"])
 	brake_front_bias = float(physics_profile["brake_front_bias"])
+	brake_torque_max = float(physics_profile["brake_torque_max"])
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -463,21 +466,21 @@ func _apply_wheel_forces(delta: float) -> void:
 		else:
 			drive_torque = rear_right_torque
 
-		var brake_torque := (3700.0 * brake_front_bias) * brake_input if is_front else (3700.0 * (1.0 - brake_front_bias)) * brake_input
+		var brake_torque := (brake_torque_max * brake_front_bias) * brake_input if is_front else (brake_torque_max * (1.0 - brake_front_bias)) * brake_input
 		if not is_front and handbrake_input:
 			brake_torque = maxf(brake_torque, HANDBRAKE_TORQUE)
 		var brake_fade := clampf(1.0 - maxf(0.0, brake_temperatures[i] - 520.0) * 0.0011, 0.56, 1.0)
 		brake_torque *= brake_fade
-		var braking_slip := slip_ratio < -0.17 and brake_torque > 0.0
-		var abs_factor := 1.0
-		if braking_slip:
-			abs_factor = 0.34
+		if brake_input > 0.02 and not handbrake_input and slip_ratio < -0.16:
+			abs_pressure_scale[i] = move_toward(abs_pressure_scale[i], 0.34, delta * 7.5)
 			abs_active = true
-		brake_torque *= abs_factor
+		else:
+			abs_pressure_scale[i] = move_toward(abs_pressure_scale[i], 1.0, delta * 3.8)
+		brake_torque *= abs_pressure_scale[i]
 
 		var traction_factor := 1.0
 		if drive_torque > 0.1 and slip_ratio > 0.20:
-			traction_factor = clampf(1.0 - (slip_ratio - 0.20) * 2.1, 0.16, 1.0)
+			traction_factor = clampf(1.0 - (slip_ratio - 0.20) * 2.1, 0.12, 1.0)
 			traction_control_active = true
 		drive_torque *= traction_factor
 
