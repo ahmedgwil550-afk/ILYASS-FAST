@@ -1,5 +1,7 @@
 extends Node3D
 
+const SurfaceDatabase = preload("res://scripts/vehicle_surface_database.gd")
+
 var terrain_noise := FastNoiseLite.new()
 var theme_id := "coast"
 
@@ -86,11 +88,17 @@ func _build_ground(track_points: Array[Vector3]) -> void:
 	add_child(ground)
 	var terrain_body := StaticBody3D.new()
 	terrain_body.name = "Terrain_Height_Collision"
-	terrain_body.set_meta("surface_grip", 0.72 if theme_id != "atlas" else 0.62)
-	var terrain_physics := PhysicsMaterial.new()
-	terrain_physics.friction = 0.78 if theme_id != "atlas" else 0.66
-	terrain_physics.bounce = 0.0
-	terrain_body.physics_material_override = terrain_physics
+	var terrain_surface := "grass"
+	match theme_id:
+		"atlas":
+			terrain_surface = "snow"
+		"neon":
+			terrain_surface = "concrete"
+		"desert":
+			terrain_surface = "sand"
+		_:
+			terrain_surface = "grass"
+	SurfaceDatabase.apply_surface_metadata(terrain_body, terrain_surface)
 	var terrain_shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(terrain_mesh.get_faces())
@@ -165,11 +173,13 @@ func _build_water() -> void:
 	water_area.monitoring = false
 	water_area.monitorable = true
 	water_area.set_meta("water_surface", true)
+	water_area.set_meta("water_surface_y", -0.50)
+	SurfaceDatabase.apply_surface_metadata(water_area, "water")
 	var water_volume := CollisionShape3D.new()
 	var water_shape := BoxShape3D.new()
 	water_shape.size = Vector3(500.0, 2.2, 560.0)
 	water_volume.shape = water_shape
-	water_volume.position = Vector3(630.0, -0.75, 0.0)
+	water_volume.position = Vector3(630.0, -1.60, 0.0)
 	water_area.add_child(water_volume)
 	add_child(water_area)
 
@@ -219,6 +229,7 @@ func _build_palms() -> void:
 		collision.shape = palm_shape
 		collision.transform = transform
 		palm_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(palm_collisions, "wood")
 	add_child(palm_collisions)
 
 func _make_palm_fronds() -> ArrayMesh:
@@ -287,6 +298,7 @@ func _build_pine_forest() -> void:
 		collision.shape = pine_shape
 		collision.transform = transform
 		pine_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(pine_collisions, "wood")
 	add_child(pine_collisions)
 
 func _build_desert_rocks() -> void:
@@ -319,6 +331,7 @@ func _build_desert_rocks() -> void:
 		collision.shape = rock_shape
 		collision.transform = transform
 		rock_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(rock_collisions, "rock")
 	add_child(rock_collisions)
 
 func _build_neon_city() -> void:
@@ -352,6 +365,7 @@ func _build_neon_city() -> void:
 		collision.shape = box_shape
 		collision.transform = transform
 		building_collisions.add_child(collision)
+	SurfaceDatabase.apply_surface_metadata(building_collisions, "concrete")
 	add_child(building_collisions)
 	var glow_material := StandardMaterial3D.new()
 	glow_material.albedo_color = Color(0.03, 0.55, 0.95)
@@ -415,6 +429,7 @@ func _build_mountains() -> void:
 		mountain_body.position = mountain.position
 		mountain_body.rotation = mountain.rotation
 		mountain_body.add_child(mountain_shape)
+		SurfaceDatabase.apply_surface_metadata(mountain_body, "rock")
 		add_child(mountain_body)
 		mountain.visibility_range_begin = 360.0
 		mountain.visibility_range_begin_margin = 80.0
