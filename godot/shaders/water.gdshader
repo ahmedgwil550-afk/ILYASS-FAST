@@ -7,6 +7,12 @@ uniform float wave_scale = 0.045;
 uniform float wave_speed = 0.38;
 uniform float roughness_value = 0.16;
 
+void vertex() {
+	float wave_a = sin(VERTEX.x * 0.035 + TIME * wave_speed) * cos(VERTEX.z * 0.026 - TIME * wave_speed * 0.7);
+	float wave_b = sin((VERTEX.x + VERTEX.z) * 0.045 - TIME * wave_speed * 0.48);
+	VERTEX.y += (wave_a + wave_b * 0.35) * 0.09;
+}
+
 void fragment() {
 	vec2 uv = UV * 24.0;
 	float wave_a = sin(uv.x * 1.7 + TIME * wave_speed) * cos(uv.y * 1.1 - TIME * wave_speed * 0.7);
