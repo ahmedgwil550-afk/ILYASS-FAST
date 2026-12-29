@@ -55,11 +55,14 @@ func _test_powertrain_and_differentials() -> void:
 	_check(is_equal_approx(float(launch["front_axle_torque"]), 0.0), "rear-wheel-drive profile must not drive front axle")
 	_check(mercedes.shift_gear(1), "sequential gearbox must shift to next gear")
 	_check(mercedes.gear == 2, "gearbox state must retain selected gear")
-	var coast: Dictionary = mercedes.simulate(1.0 / 60.0, 1000.0, 0.0, false)
-	_check(float(coast["engine_brake_torque"]) > 50.0, "closed throttle must create engine braking when clutch is engaged")
+	var coast: Dictionary = {}
+	for frame in range(30):
+		coast = mercedes.simulate(1.0 / 60.0, 600.0, 0.0, false)
+	_check(float(coast["engine_brake_torque"]) > 50.0, "closed throttle must create engine braking when clutch is engaged after shift cut")
 	_check(float(coast["rear_axle_torque"]) < 0.0, "engine braking must send negative torque through the rear axle")
-	var clutch_open: Dictionary = mercedes.simulate(1.0 / 60.0, 1000.0, 0.0, true)
+	var clutch_open: Dictionary = mercedes.simulate(1.0 / 60.0, 600.0, 0.0, true)
 	_check(is_equal_approx(float(clutch_open["engine_brake_torque"]), 0.0), "clutch must disconnect engine braking torque")
+	_check(is_equal_approx(float(clutch_open["rear_axle_torque"]), 0.0), "open clutch must transmit no engine braking to rear axle")
 
 	var bugatti_profile := VehicleProfiles.resolve("Bugatti.fbx")
 	var bugatti := PowertrainModel.new()
