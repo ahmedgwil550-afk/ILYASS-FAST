@@ -290,3 +290,15 @@ test('weather changes surface grip, wind-relative aero and visible rain conditio
   assert.ok(car.includes('linear_velocity - wind_velocity'));
   assert.ok(surface.includes('wet_sensitivity'));
 });
+
+
+test('Godot CI runs headless vehicle dynamics tests after project import', () => {
+  const workflow = read('.github/workflows/godot-validation.yml');
+  const physicsTests = read('godot/scripts/validate_vehicle_dynamics.gd');
+  assert.ok(workflow.includes('Run Godot vehicle dynamics physics tests'));
+  assert.ok(workflow.includes('res://scripts/validate_vehicle_dynamics.gd'));
+  assert.ok(physicsTests.includes('VEHICLE_DYNAMICS_TESTS: PASS'));
+  for (const check of ['_test_tire_forces', '_test_combined_grip_and_wetness', '_test_powertrain_and_differentials', '_test_surface_profiles', '_test_vehicle_profiles']) {
+    assert.ok(physicsTests.includes(check), check + ' must run');
+  }
+});
