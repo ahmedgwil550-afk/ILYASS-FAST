@@ -269,8 +269,8 @@ func _build_showroom() -> void:
 	showroom_camera.fov = 43.0
 	showroom_camera.near = 0.08
 	showroom_camera.position = Vector3(8.2, 3.7, 10.8)
-	showroom_camera.look_at(Vector3(0, 0.72, 0), Vector3.UP)
 	add_child(showroom_camera)
+	showroom_camera.look_at(Vector3(0, 0.72, 0), Vector3.UP)
 
 func _vehicle_model_path(vehicle_id: String) -> String:
 	match vehicle_id:
@@ -390,7 +390,7 @@ func _create_start_grid_support(point: Vector3, tangent: Vector3) -> void:
 	var support := StaticBody3D.new()
 	support.name = "Starting_Grid_Support"
 	support.position = point + Vector3.UP * (START_GRID_ROAD_LIFT - 0.19)
-	support.look_at(support.position + tangent, Vector3.UP)
+	support.rotation.y = atan2(-tangent.x, -tangent.z)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(17.0, 0.38, 28.0)
