@@ -333,3 +333,15 @@ test('physics runtime test exercises actual throttle, braking and manual shiftin
   assert.ok(runtime.includes('runway_box.size = Vector3(56.0, 0.5, 300.0)'));
   assert.ok(runtime.includes('braked_speed >= driven_speed * 0.82'));
 });
+
+
+test('dynamic rain changes both vehicle grip and visible asphalt wetness', () => {
+  const race = read('godot/scripts/race_game.gd');
+  const surface = read('godot/scripts/vehicle_surface_database.gd');
+  const weather = read('godot/scripts/weather_system.gd');
+  assert.ok(race.includes('func _update_road_weather(wetness: float)'));
+  assert.ok(race.includes('road_material.roughness = lerpf(road_base_roughness, 0.22, moisture)'));
+  assert.ok(race.includes('player.set_weather_conditions(weather.wetness, wind)'));
+  assert.ok(surface.includes('profile["wetness"]'));
+  assert.ok(weather.includes('wetness = move_toward'));
+});
