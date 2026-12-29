@@ -76,7 +76,7 @@ test('mobile HUD uses compact transparent clutch, gear and bottle-nitro controls
     assert.ok(ui.includes(token), `${token} exists`);
   }
   assert.ok(ui.includes('Color(0.08, 0.16, 0.23, 0.34)'), 'nitro button is translucent');
-  assert.ok(ui.includes('Vector2(58, 58)'), 'clutch button is compact');
+  assert.ok(ui.includes('Vector2(54, 44)'), 'clutch button is smaller and compact');
   assert.ok(player.includes('func shift_gear(direction: int)'));
   assert.ok(race.includes('controls.gear_up_requested.connect(_shift_gear_up)'));
   assert.ok(race.includes('controls.gear_down_requested.connect(_shift_gear_down)'));
