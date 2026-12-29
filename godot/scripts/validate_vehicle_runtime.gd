@@ -60,10 +60,10 @@ func _run_full_physics_suite() -> void:
 
 		# Dynamic longitudinal test: throttle must accelerate the chassis
 		# through tire contact forces for each vehicle's own mass and torque map.
-		Input.action_press("accelerate")
+		player.set_physics_inputs(0.0, 1.0, 0.0)
 		for frame in range(180):
 			await physics_frame
-		Input.action_release("accelerate")
+		player.set_physics_inputs(0.0, 0.0, 0.0)
 		var driven_speed := player.linear_velocity.length()
 		var driven_distance := player.global_position.distance_to(start_position)
 		var forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
@@ -80,16 +80,16 @@ func _run_full_physics_suite() -> void:
 		print("BRAKE_DIAG_BEGIN car=%s before_speed=%.3f forward=%.3f accel_action=%.2f throttle_state=%.2f wheel_omega=%s" % [
 			vehicle_id, driven_speed, forward_speed, Input.get_action_strength("accelerate"), player.throttle_input, str(player.wheel_angular_speeds)
 		])
-		Input.action_press("brake")
+		player.set_physics_inputs(0.0, 0.0, 1.0)
 		for frame in range(120):
 			await physics_frame
-		var brake_action_strength := Input.get_action_strength("brake")
-		var throttle_action_strength := Input.get_action_strength("accelerate")
+		var brake_action_strength := player.brake_input
+		var throttle_action_strength := player.throttle_input
 		var brake_state := player.brake_input
 		var throttle_state := player.throttle_input
 		var wheel_speeds_at_brake := str(player.wheel_angular_speeds)
 		var abs_state := player.abs_active
-		Input.action_release("brake")
+		player.set_physics_inputs(0.0, 0.0, 0.0)
 		var braked_speed := player.linear_velocity.length()
 		var braked_forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
 		print("BRAKE_DIAG_END car=%s after_speed=%.3f forward=%.3f brake_action=%.2f brake_state=%.2f throttle_action=%.2f throttle_state=%.2f wheel_omega=%s ABS=%s" % [
