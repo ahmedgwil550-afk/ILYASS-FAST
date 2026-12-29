@@ -373,3 +373,15 @@ test('missing FBX PBR maps receive cached detail fallbacks without replacing sou
   assert.ok(validator.includes('procedural_pbr_map_count == 0'));
   assert.ok(validator.includes('Vehicle PBR fallback maps applied'));
 });
+
+
+test('Mercedes GLB and Bugatti/Ford FBX wheels follow simulated wheel angular speed', () => {
+  const car = read('godot/scripts/player_car.gd');
+  assert.ok(car.includes('func _setup_fbx_visual_wheel_pivots(visual: Node3D)'));
+  assert.ok(car.includes('"mycar-wheel"') === false, 'FBX wheel recognition is semantic, not tied to one full mesh ID');
+  assert.ok(car.includes('"wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label'));
+  assert.ok(car.includes('visual_wheels_spin_on_x'));
+  assert.ok(car.includes('pivot.rotation.x = wheel_rotation_angles[i]'));
+  assert.ok(car.includes('pivot.rotation.z = wheel_rotation_angles[i]'));
+  assert.ok(car.includes('wheel_pivots.size() != 4'));
+});
