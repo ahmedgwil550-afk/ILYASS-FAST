@@ -382,6 +382,6 @@ test('Mercedes GLB and Bugatti/Ford FBX wheels follow simulated wheel angular sp
   assert.ok(car.includes('"wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label'));
   assert.ok(car.includes('visual_wheels_spin_on_x'));
   assert.ok(car.includes('pivot.rotation.x = visual_angle'));
-  assert.ok(car.includes('pivot.rotation.z = wheel_rotation_angles[i]'));
+  assert.ok(car.includes('pivot.rotation.z = visual_angle'));
   assert.ok(car.includes('wheel_pivots.size() != 4'));
 });
