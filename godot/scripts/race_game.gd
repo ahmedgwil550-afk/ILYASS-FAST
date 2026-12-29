@@ -489,38 +489,37 @@ func _build_finish_gate() -> void:
 	gate_light.light_color = Color(0.12, 0.65, 0.95)
 	finish_gate.add_child(gate_light)
 
-func _physics_process(_delta: float) -> void:
-	if weather == null:
+func _physics_process(delta: float) -> void:
+	if weather != null:
+		var wind := weather.get_wind_velocity()
+		if player != null:
+			player.set_weather_conditions(weather.wetness, wind)
+		for rival in rivals:
+			rival.set_weather_conditions(weather.wetness, wind)
+
+	# Lap timing and progress are advanced on the fixed physics clock.
+	if not race_started or player == null or paused_by_user:
 		return
-	var wind := weather.get_wind_velocity()
-	if player != null:
-		player.set_weather_conditions(weather.wetness, wind)
-	for rival in rivals:
-		rival.set_weather_conditions(weather.wetness, wind)
+	if not race_finished:
+		race_time += delta
+	elapsed += delta
+	_update_progress()
+	if controls != null:
+		controls.update_race(player.get_speed_kmh(), player.get_rpm(), player.get_gear(), race_progress, current_lap, TOTAL_LAPS, race_time, is_night, camera_cockpit, player.is_drifting(), race_finished)
 
 func _process(delta: float) -> void:
 	if showroom_car != null and not race_started:
 		showroom_car.rotate_y(delta * 0.18)
 	if Input.is_action_just_pressed("pause_game") and race_started and not race_finished:
 		_toggle_pause()
-	if not race_started or player == null:
+	if not race_started or player == null or paused_by_user:
 		return
-	if paused_by_user:
-		return
-	if not race_finished:
-		race_time += delta
-	elapsed += delta
 	var phase := fposmod(elapsed / day_cycle_seconds, 1.0)
 	var night_amount := 1.0 if selected_track == "neon" else clampf((sin(phase * TAU - PI * 0.5) + 0.15) / 1.15, 0.0, 1.0)
 	is_night = selected_track == "neon" or night_amount > 0.63
 	_update_day_night(phase, night_amount)
 	_update_camera(delta)
-	_update_progress()
-	if controls != null:
-		controls.update_race(player.get_speed_kmh(), player.get_rpm(), player.get_gear(), race_progress, current_lap, TOTAL_LAPS, race_time, is_night, camera_cockpit, player.is_drifting(), race_finished)
 	_update_dynamic_resolution(delta)
-	if player.global_position.y < -35.0:
-		_respawn_player()
 
 func _update_day_night(phase: float, night_amount: float) -> void:
 	var angle := phase * TAU
@@ -542,15 +541,17 @@ func _update_day_night(phase: float, night_amount: float) -> void:
 		lamp.visible = is_night
 
 func _update_camera(delta: float) -> void:
+	# Render against the interpolated physics transform to avoid camera jitter.
+	var interpolated: Transform3D = player.get_global_transform_interpolated()
 	var desired: Vector3
 	var target: Vector3
 	if camera_cockpit:
-		desired = player.global_position + player.global_transform.basis * Vector3(0, 0.96, -0.28)
-		target = desired + -player.global_transform.basis.z * 40.0
+		desired = interpolated.origin + interpolated.basis * Vector3(0, 0.96, -0.28)
+		target = desired + -interpolated.basis.z * 40.0
 		camera.fov = 86.0
 	else:
-		desired = player.global_position + player.global_transform.basis * Vector3(0, 4.1, 10.6)
-		target = player.global_position + Vector3(0, 0.72, 0)
+		desired = interpolated.origin + interpolated.basis * Vector3(0, 4.1, 10.6)
+		target = interpolated.origin + Vector3(0, 0.72, 0)
 		camera.fov = lerpf(camera.fov, 72.0 + player.get_speed_kmh() * 0.018, delta * 2.0)
 	camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-delta * (11.0 if not camera_cockpit else 18.0)))
 	camera.look_at(target, Vector3.UP)
