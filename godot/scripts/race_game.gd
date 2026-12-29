@@ -6,6 +6,7 @@ const PlayerCar = preload("res://scripts/player_car.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const MainMenu = preload("res://scripts/main_menu.gd")
 const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
+const WeatherSystem = preload("res://scripts/weather_system.gd")
 const TOTAL_LAPS := 2
 const START_GRID_ROAD_LIFT := 0.14
 
@@ -42,12 +43,17 @@ var selected_track := "coast"
 var selected_vehicle_id := "mercedes"
 var track_lamps: Array[OmniLight3D] = []
 var finish_gate: Node3D
+var weather: RacingWeatherSystem
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input_map()
 	_build_lighting()
 	_build_reflection_probe()
+	weather = WeatherSystem.new()
+	weather.name = "Dynamic_Weather_System"
+	weather.configure(6421, WeatherSystem.WeatherState.CLEAR)
+	add_child(weather)
 	menu = MainMenu.new()
 	add_child(menu)
 	menu.start_requested.connect(_on_start_requested)
@@ -300,6 +306,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 		return
 	selected_track = track_id
 	selected_vehicle_id = vehicle_id
+	if weather != null:
+		weather.configure(abs(hash(selected_track)) + 6421, WeatherSystem.WeatherState.CLEAR)
 	_apply_track_theme(selected_track)
 	if menu != null:
 		menu.queue_free()
@@ -321,6 +329,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	environment.build(track_data.points, selected_track)
 	_create_start_grid_support(track_data.points[0], (track_data.points[1] - track_data.points[0]).normalized())
 	_spawn_cars()
+	if weather != null:
+		weather.bind_follow_target(player)
 	if reflection_probe != null:
 		reflection_probe.reparent(player, false)
 		reflection_probe.position = Vector3(0, 1.15, 0)
@@ -479,6 +489,15 @@ func _build_finish_gate() -> void:
 	gate_light.light_color = Color(0.12, 0.65, 0.95)
 	finish_gate.add_child(gate_light)
 
+func _physics_process(_delta: float) -> void:
+	if weather == null:
+		return
+	var wind := weather.get_wind_velocity()
+	if player != null:
+		player.set_weather_conditions(weather.wetness, wind)
+	for rival in rivals:
+		rival.set_weather_conditions(weather.wetness, wind)
+
 func _process(delta: float) -> void:
 	if showroom_car != null and not race_started:
 		showroom_car.rotate_y(delta * 0.18)
@@ -506,9 +525,10 @@ func _process(delta: float) -> void:
 func _update_day_night(phase: float, night_amount: float) -> void:
 	var angle := phase * TAU
 	sun.rotation = Vector3(-0.12 - sin(angle) * 0.95, -0.65 + cos(angle) * 0.7, 0.0)
-	sun.light_energy = lerpf(1.45, 0.045, night_amount)
+	var cloud_attenuation := 1.0 - (weather.cloudiness * 0.42 if weather != null else 0.0)
+	sun.light_energy = lerpf(1.45, 0.045, night_amount) * cloud_attenuation
 	sun.light_color = Color(1.0, 0.82, 0.65).lerp(Color(0.25, 0.36, 0.62), night_amount)
-	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount)
+	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount) * lerpf(1.0, 0.72, weather.cloudiness if weather != null else 0.0)
 	world_environment.environment.background_energy_multiplier = lerpf(1.0, 0.42, night_amount)
 	var sky_center := player.global_position if player != null else Vector3.ZERO
 	var sun_direction := -sun.global_transform.basis.z.normalized()
