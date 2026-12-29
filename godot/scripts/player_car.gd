@@ -174,9 +174,10 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		var mesh_aabb := mesh_node.get_aabb()
 		var center_world := mesh_node.global_transform * mesh_aabb.get_center()
 		var center_local := visual.to_local(center_world)
-		print("FBX_WHEEL_CANDIDATE|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local, "|size=", mesh_aabb.size, "|basis_scale=", mesh_node.global_transform.basis.get_scale())
-		if absf(center_local.y) > 1.25 or absf(center_local.z) < 0.45:
-			print("FBX_WHEEL_REJECTED|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local)
+		# FBX exporters may place wheel mesh origins close to the car's
+		# longitudinal centreline. Name + vertical position identify the wheel;
+		# lateral/axle grouping below determines the actual assembly.
+		if absf(center_local.y) > 1.25:
 			continue
 		var group_index := -1
 		for i in range(groups.size()):
