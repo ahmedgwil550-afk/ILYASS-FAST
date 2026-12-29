@@ -191,7 +191,7 @@ func _setup_water_sensor() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.8, 1.0, 3.7)
 	volume.shape = shape
-	volume.position.y = -0.18
+	volume.position.y = -0.55
 	water_sensor.add_child(volume)
 	add_child(water_sensor)
 
