@@ -173,7 +173,9 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 			continue
 		var center_world := mesh_node.global_transform * mesh_node.get_aabb().get_center()
 		var center_local := visual.to_local(center_world)
+		print("FBX_WHEEL_CANDIDATE|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local, "|size=", mesh_node.get_aabb().size)
 		if absf(center_local.y) > 1.25 or absf(center_local.x) < 0.45 or absf(center_local.z) < 0.45:
+			print("FBX_WHEEL_REJECTED_BY_BOUNDS|mesh=", mesh_node.name, "|center=", center_local)
 			continue
 		var group_index := -1
 		for i in range(groups.size()):
@@ -206,6 +208,8 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 	)
 	if groups.size() > 4:
 		groups.resize(4)
+	for group_index in range(groups.size()):
+		print("FBX_WHEEL_GROUP|vehicle=", car_model_path.get_file(), "|index=", group_index, "|center=", groups[group_index]["center"], "|parts=", (groups[group_index]["meshes"] as Array).size())
 	for i in range(groups.size()):
 		var group: Dictionary = groups[i]
 		var pivot := Node3D.new()
