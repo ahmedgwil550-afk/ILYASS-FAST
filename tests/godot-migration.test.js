@@ -345,3 +345,13 @@ test('dynamic rain changes both vehicle grip and visible asphalt wetness', () =>
   assert.ok(surface.includes('profile["wetness"]'));
   assert.ok(weather.includes('wetness = move_toward'));
 });
+
+
+test('runtime integration covers rain transfer, wet asphalt rendering and water immersion', () => {
+  const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
+  assert.ok(runtime.includes('WeatherSystem.WeatherState.RAIN'));
+  assert.ok(runtime.includes('game.weather.wetness < 0.01'));
+  assert.ok(runtime.includes('road_material.roughness >= 0.9'));
+  assert.ok(runtime.includes('Runtime_Water_Immersion_Test'));
+  assert.ok(runtime.includes('player.water_submerged_fraction < 0.15'));
+});
