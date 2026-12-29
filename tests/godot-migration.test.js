@@ -328,7 +328,9 @@ test('physics runtime test exercises actual throttle, braking and manual shiftin
   assert.ok(runtime.includes('player.set_physics_inputs(0.0, 1.0, 0.0)'));
   assert.ok(runtime.includes('player.set_physics_inputs(0.0, 0.0, 1.0)'));
   assert.ok(runtime.includes('player.shift_gear(1)'));
-  assert.ok(runtime.includes('driven_speed < 5.0'));
+  assert.ok(runtime.includes('driven_speed < 4.5'));
+  assert.ok(!runtime.includes('Input.action_release("accelerate")'));
+  assert.ok(!runtime.includes('Input.action_release("brake")'));
   assert.ok(runtime.includes('braked_forward_speed >= driven_forward_speed * 0.82'));
   assert.ok(runtime.includes('runway_box.size = Vector3(56.0, 0.5, 300.0)'));
   assert.ok(runtime.includes('braked_speed >= driven_speed * 0.82'));
