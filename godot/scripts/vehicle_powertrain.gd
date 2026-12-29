@@ -52,10 +52,15 @@ func simulate(
 	engine_rpm = clampf(engine_rpm, IDLE_RPM, REDLINE_RPM)
 
 	var engine_torque := _torque_at_rpm(engine_rpm) * pedal
+	# Closed-throttle engine braking is transferred through the selected gear.
+	# The torque increases with RPM and disappears when the clutch is disengaged.
+	var engine_brake_torque := 0.0
+	if not clutch_pressed and pedal < 0.03:
+		engine_brake_torque = lerpf(24.0, 118.0, clampf((engine_rpm - IDLE_RPM) / (REDLINE_RPM - IDLE_RPM), 0.0, 1.0))
 	var clutch_engagement := 0.0 if clutch_pressed or shift_cut_timer > 0.0 else 1.0
 	if clutch_temperature > 0.0:
 		clutch_engagement *= clampf(1.0 - clutch_temperature * 0.0015, 0.55, 1.0)
-	var wheel_torque := engine_torque * ratio * final_drive * DRIVETRAIN_EFFICIENCY * clutch_engagement
+	var wheel_torque := (engine_torque - engine_brake_torque) * ratio * final_drive * DRIVETRAIN_EFFICIENCY * clutch_engagement
 	clutch_temperature = move_toward(clutch_temperature, 0.0, delta * 2.5)
 	if clutch_pressed and pedal > 0.45:
 		clutch_temperature = minf(260.0, clutch_temperature + pedal * delta * 13.0)
@@ -63,6 +68,7 @@ func simulate(
 		"engine_rpm": engine_rpm,
 		"gear": gear,
 		"engine_torque": engine_torque,
+		"engine_brake_torque": engine_brake_torque,
 		"axle_torque": wheel_torque,
 		"front_axle_torque": wheel_torque * front_drive_share,
 		"rear_axle_torque": wheel_torque * (1.0 - front_drive_share),
