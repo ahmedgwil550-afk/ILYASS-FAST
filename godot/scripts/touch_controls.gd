@@ -282,6 +282,10 @@ func _build_finish_panel(parent: Control) -> void:
 	box.add_child(menu_button)
 	parent.add_child(finish_panel)
 
+func set_start_countdown(value: String) -> void:
+	if status_label != null:
+		status_label.text = "RACE STARTS  ·  " + value if not value.is_empty() else "DAY  ·  LAP 1/2  ·  00:00"
+
 func update_race(speed_kmh: float, rpm: int, gear: int, progress: float, lap: int, total_laps: int, race_time: float, night: bool, cockpit: bool, drifting: bool, finished: bool = false) -> void:
 	if speed_label != null:
 		speed_label.text = "%03d" % int(speed_kmh)
