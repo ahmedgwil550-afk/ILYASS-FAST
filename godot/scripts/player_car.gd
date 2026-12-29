@@ -171,8 +171,9 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		var is_wheel_part := "wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label
 		if not is_wheel_part:
 			continue
-		var center_world := mesh_node.global_transform * mesh_aabb.get_center()
-		var center_local := visual.to_local(center_world)
+		var mesh_bounds: AABB = mesh_node.get_aabb()
+		var center_world: Vector3 = mesh_node.global_transform * mesh_bounds.get_center()
+		var center_local: Vector3 = visual.to_local(center_world)
 		# FBX exporters may place wheel mesh origins close to the car's
 		# longitudinal centreline. Name + vertical position identify the wheel;
 		# lateral/axle grouping below determines the actual assembly.
