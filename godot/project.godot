@@ -28,6 +28,7 @@ environment/defaults/default_clear_color=Color(0.055, 0.075, 0.095, 1)
 3d/physics_engine="Jolt Physics"
 3d/default_gravity=9.8
 common/physics_ticks_per_second=60
+common/physics_interpolation=true
 
 [physics/3d]
 default_linear_damp=0.04

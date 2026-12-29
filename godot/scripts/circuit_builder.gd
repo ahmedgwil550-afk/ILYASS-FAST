@@ -1,5 +1,7 @@
 extends RefCounted
 
+const SurfaceDatabase = preload("res://scripts/vehicle_surface_database.gd")
+
 const ROAD_HALF_WIDTH := 7.6
 const ROAD_LIFT := 0.14
 const SAMPLE_RATE := 16
@@ -44,6 +46,7 @@ func build(parent: Node3D, track_id: String = "coast") -> Dictionary:
 	parent.add_child(road_node)
 	var road_body := StaticBody3D.new()
 	road_body.name = "Road_Collision"
+	SurfaceDatabase.apply_surface_metadata(road_body, "asphalt")
 	var road_shape := ConcavePolygonShape3D.new()
 	road_shape.set_faces(road.get_faces())
 	var road_collision := CollisionShape3D.new()
@@ -211,6 +214,7 @@ func _add_barrier_mesh(parent: Node3D, points: Array[Vector3]) -> void:
 	parent.add_child(rails)
 	var body := StaticBody3D.new()
 	body.name = "Trackside_Barrier_Collision"
+	SurfaceDatabase.apply_surface_metadata(body, "metal")
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(rail_mesh.get_faces())
