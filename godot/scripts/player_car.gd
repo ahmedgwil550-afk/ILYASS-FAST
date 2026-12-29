@@ -177,7 +177,8 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 			continue
 		var group_index := -1
 		for i in range(groups.size()):
-			if (groups[i]["center"] as Vector3).distance_to(center_local) < 0.48:
+			var existing_center: Vector3 = groups[i]["center"]
+			if existing_center.distance_to(center_local) < 0.48:
 				group_index = i
 				break
 		if group_index < 0:
@@ -186,13 +187,15 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 			var group: Dictionary = groups[group_index]
 			var count: int = int(group["count"])
 			group["center"] = ((group["center"] as Vector3) * float(count) + center_local) / float(count + 1)
-			(group["meshes"] as Array).append(mesh_node)
+			var mesh_group: Array = group["meshes"]
+			mesh_group.append(mesh_node)
+			group["meshes"] = mesh_group
 			group["count"] = count + 1
 			groups[group_index] = group
 
 	# Front wheels are at positive local Z for these FBX sources; left wheels
 	# are at negative local X. Keep the same four-wheel order as the physics rays.
-	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+	groups.sort_custom(func(a, b):
 		var ac: Vector3 = a["center"]
 		var bc: Vector3 = b["center"]
 		var a_front := ac.z > 0.0
