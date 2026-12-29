@@ -171,9 +171,12 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		var is_wheel_part := "wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label
 		if not is_wheel_part:
 			continue
-		var center_world := mesh_node.global_transform * mesh_node.get_aabb().get_center()
+		var mesh_aabb := mesh_node.get_aabb()
+		var center_world := mesh_node.global_transform * mesh_aabb.get_center()
 		var center_local := visual.to_local(center_world)
+		print("FBX_WHEEL_CANDIDATE|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local, "|size=", mesh_aabb.size, "|basis_scale=", mesh_node.global_transform.basis.get_scale())
 		if absf(center_local.y) > 1.25 or absf(center_local.z) < 0.45:
+			print("FBX_WHEEL_REJECTED|vehicle=", car_model_path.get_file(), "|mesh=", mesh_node.name, "|center=", center_local)
 			continue
 		var group_index := -1
 		for i in range(groups.size()):
@@ -222,6 +225,7 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 		var rear_center: Vector3 = groups[2]["center"]
 		if rear_center.x > -0.25 and rear_center.x < 0.25 and rear_center.z < 0.0:
 			wheel_pivots.append(wheel_pivots[2])
+	print("FBX_WHEEL_SUMMARY|vehicle=", car_model_path.get_file(), "|groups=", groups.size(), "|pivots=", wheel_pivots.size())
 	if wheel_pivots.size() != 4:
 		push_warning("Detected %d physical wheel pivots for %s; expected four." % [wheel_pivots.size(), car_model_path])
 
