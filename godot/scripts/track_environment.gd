@@ -208,6 +208,18 @@ func _build_palms() -> void:
 		crowns.multimesh.set_instance_transform(i, crown_transform)
 	add_child(trunks)
 	add_child(crowns)
+	var palm_collisions := StaticBody3D.new()
+	palm_collisions.name = "Palm_Trunk_Collisions"
+	var palm_shape := CylinderShape3D.new()
+	palm_shape.radius = 0.22
+	palm_shape.height = 5.4
+	for i in range(220):
+		var transform: Transform3D = trunks.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		collision.shape = palm_shape
+		collision.transform = transform
+		palm_collisions.add_child(collision)
+	add_child(palm_collisions)
 
 func _make_palm_fronds() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -264,6 +276,18 @@ func _build_pine_forest() -> void:
 		var position := Vector3(cos(angle) * radius, 1.6 * scale_factor, sin(angle) * radius)
 		forest.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(scale_factor, scale_factor, scale_factor)), position))
 	add_child(forest)
+	var pine_collisions := StaticBody3D.new()
+	pine_collisions.name = "Pine_Trunk_Collisions"
+	var pine_shape := CylinderShape3D.new()
+	pine_shape.radius = 0.42
+	pine_shape.height = 5.8
+	for i in range(260):
+		var transform: Transform3D = forest.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		collision.shape = pine_shape
+		collision.transform = transform
+		pine_collisions.add_child(collision)
+	add_child(pine_collisions)
 
 func _build_desert_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -285,6 +309,17 @@ func _build_desert_rocks() -> void:
 		var basis := Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(size * 1.4, size * 0.8, size))
 		rocks.multimesh.set_instance_transform(i, Transform3D(basis, pos))
 	add_child(rocks)
+	var rock_collisions := StaticBody3D.new()
+	rock_collisions.name = "Desert_Rock_Collisions"
+	var rock_shape := SphereShape3D.new()
+	rock_shape.radius = 1.0
+	for i in range(190):
+		var transform: Transform3D = rocks.multimesh.get_instance_transform(i)
+		var collision := CollisionShape3D.new()
+		collision.shape = rock_shape
+		collision.transform = transform
+		rock_collisions.add_child(collision)
+	add_child(rock_collisions)
 
 func _build_neon_city() -> void:
 	var rng := RandomNumberGenerator.new()
