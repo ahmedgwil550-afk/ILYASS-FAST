@@ -377,8 +377,8 @@ func _apply_wheel_forces(delta: float) -> void:
 
 	var compression_sum := 0.0
 	var grounded_count := 0
-	var rear_left_torque := axle_drive_torque * 0.5
-	var rear_right_torque := axle_drive_torque * 0.5
+	var rear_left_torque := 0.0
+	var rear_right_torque := 0.0
 	# Limited-slip differential: bias torque away from the faster-spinning rear wheel.
 	var rear_delta := wheel_angular_speeds[2] - wheel_angular_speeds[3]
 	var rear_diff_bias := clampf(0.5 - rear_delta * 0.018, 0.36, 0.64)
@@ -401,7 +401,7 @@ func _apply_wheel_forces(delta: float) -> void:
 		var normal := ray.get_collision_normal().normalized()
 		var offset: Vector3 = contact - global_position
 		var contact_velocity := linear_velocity + angular_velocity.cross(offset)
-		var suspension_length := ray.global_position.distance_to(contact) - WHEEL_RADIUS
+		var suspension_length := ray.global_position.distance_to(contact) - wheel_radius
 		var compression := clampf(REST_LENGTH - suspension_length, 0.0, SUSPENSION_TRAVEL)
 		var compression_speed := contact_velocity.dot(normal)
 		var spring_force := spring_rate * compression
@@ -450,7 +450,7 @@ func _apply_wheel_forces(delta: float) -> void:
 		else:
 			wheel_surface_grip[i] = surface_mu
 
-		var slip_ratio := TireModel.slip_ratio(wheel_angular_speeds[i], WHEEL_RADIUS, longitudinal_speed)
+		var slip_ratio := TireModel.slip_ratio(wheel_angular_speeds[i], wheel_radius, longitudinal_speed)
 		var slip_angle := atan2(-lateral_speed, maxf(absf(longitudinal_speed), 1.8))
 		var drive_torque := 0.0
 		if i == 0:
@@ -478,7 +478,8 @@ func _apply_wheel_forces(delta: float) -> void:
 			traction_control_active = true
 		drive_torque *= traction_factor
 
-		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, wetness)
+		var effective_wetness := wetness * float(surface.get("wet_sensitivity", 1.0))
+		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, effective_wetness)
 		var longitudinal_force := float(tyre["longitudinal"])
 		var lateral_force := float(tyre["lateral"])
 		var rolling_force := float(surface["rolling"]) * normal_load
@@ -492,7 +493,7 @@ func _apply_wheel_forces(delta: float) -> void:
 		var brake_sign := signf(wheel_angular_speeds[i])
 		if absf(wheel_angular_speeds[i]) < 0.8 and brake_torque > 0.0:
 			brake_sign = signf(longitudinal_speed)
-		var net_wheel_torque := drive_torque - brake_sign * brake_torque - longitudinal_force * WHEEL_RADIUS
+		var net_wheel_torque := drive_torque - brake_sign * brake_torque - longitudinal_force * wheel_radius
 		wheel_angular_speeds[i] += (net_wheel_torque / WHEEL_INERTIA) * delta
 		if brake_torque > 0.0 and absf(wheel_angular_speeds[i]) < 0.4 and absf(longitudinal_speed) < 0.6:
 			wheel_angular_speeds[i] = 0.0
@@ -533,7 +534,7 @@ func _apply_anti_roll_bar(left_index: int, right_index: int, stiffness: float) -
 	apply_force(Vector3.DOWN * force, right_offset)
 
 func _update_visual_wheels(delta: float) -> void:
-	wheel_spin += last_speed * delta / WHEEL_RADIUS
+	wheel_spin += last_speed * delta / wheel_radius
 	for i in range(wheel_pivots.size()):
 		var pivot := wheel_pivots[i]
 		pivot.rotation.z = wheel_angular_speeds[i] * delta
