@@ -76,7 +76,7 @@ static func _make_procedural_detail_maps(kind: String) -> Dictionary:
 		return _procedural_detail_cache[kind]
 	var size := 256
 	var noise := FastNoiseLite.new()
-	noise.seed = 77123 if kind == "paint" else (88231 if kind == "rubber" else (99109 if kind == "carbon" else 66127))
+	noise.seed = 77123 if kind == "paint" else (88231 if kind == "rubber" else (99109 if kind == "carbon" else (55117 if kind == "interior" else 66127)))
 	noise.frequency = 0.12 if kind != "metal" else 0.06
 	noise.fractal_octaves = 3
 	noise.fractal_gain = 0.48
@@ -125,6 +125,12 @@ static func _make_procedural_detail_maps(kind: String) -> Dictionary:
 					normal_strength = 0.19
 					dx_scale = 2.2
 					dy_scale = 0.35
+				"interior":
+					albedo_value = clampf(0.97 + n * 0.035 + grain * 0.015, 0.84, 1.0)
+					roughness_value = clampf(0.84 + n * 0.045, 0.72, 0.96)
+					normal_strength = 0.12
+					dx_scale = 0.85
+					dy_scale = 1.15
 			var nx := noise.get_noise_2d(float(x + 1) * dx_scale, float(y) * dy_scale) - noise.get_noise_2d(float(x - 1) * dx_scale, float(y) * dy_scale)
 			var ny := noise.get_noise_2d(float(x) * dx_scale, float(y + 1) * dy_scale) - noise.get_noise_2d(float(x) * dx_scale, float(y - 1) * dy_scale)
 			var normal := Vector3(-nx * normal_strength * 3.0, -ny * normal_strength * 3.0, 1.0).normalized()
@@ -146,7 +152,7 @@ static func _apply_procedural_detail(material: StandardMaterial3D, kind: String)
 	if material.normal_texture == null:
 		material.normal_texture = maps["normal"]
 		material.normal_enabled = true
-		material.normal_scale = 0.34 if kind == "rubber" else (0.14 if kind == "paint" else 0.22)
+		material.normal_scale = 0.34 if kind == "rubber" else (0.14 if kind == "paint" else (0.10 if kind == "interior" else 0.22))
 	if material.roughness_texture == null:
 		material.roughness_texture = maps["roughness"]
 
@@ -158,7 +164,9 @@ static func _apply_missing_map_fallbacks(material: StandardMaterial3D, label: St
 		_apply_procedural_detail(material, "carbon")
 	elif "paint" in label or "bluebody" in label or "blackbody" in label or "body" in label:
 		_apply_procedural_detail(material, "paint")
-	elif "metal" in label or "steel" in label or "cromium" in label or "chrom" in label:
+	elif "interior" in label or "internal" in label or "leather" in label or "fabric" in label:
+		_apply_procedural_detail(material, "interior")
+	elif "metal" in label or "steel" in label or "iron" in label or "cromium" in label or "chrom" in label or "wheel" in label or "rim" in label or material.metallic >= 0.58:
 		if material.normal_texture == null or material.roughness_texture == null:
 			_apply_procedural_detail(material, "metal")
 
