@@ -319,7 +319,7 @@ test('physical wheel rotation is integrated over time instead of resetting each 
   const car = read('godot/scripts/player_car.gd');
   assert.ok(car.includes('var wheel_rotation_angles: Array[float]'));
   assert.ok(car.includes('wheel_rotation_angles[i] + wheel_angular_speeds[i] * delta'));
-  assert.ok(car.includes('pivot.rotation.z = wheel_rotation_angles[i]'));
+  assert.ok(car.includes('pivot.rotation.z = visual_angle'));
   assert.ok(!car.includes('pivot.rotation.z = wheel_angular_speeds[i] * delta'));
 });
 
@@ -381,7 +381,7 @@ test('Mercedes GLB and Bugatti/Ford FBX wheels follow simulated wheel angular sp
   assert.ok(car.includes('"mycar-wheel"') === false, 'FBX wheel recognition is semantic, not tied to one full mesh ID');
   assert.ok(car.includes('"wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label'));
   assert.ok(car.includes('visual_wheels_spin_on_x'));
-  assert.ok(car.includes('pivot.rotation.x = wheel_rotation_angles[i]'));
+  assert.ok(car.includes('pivot.rotation.x = visual_angle'));
   assert.ok(car.includes('pivot.rotation.z = wheel_rotation_angles[i]'));
   assert.ok(car.includes('wheel_pivots.size() != 4'));
 });
