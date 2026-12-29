@@ -309,7 +309,7 @@ test('Godot CI simulates a car on the actual track scene before accepting physic
   const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
   assert.ok(workflow.includes('Run full vehicle-on-track physics runtime test'));
   assert.ok(workflow.includes('res://scripts/validate_vehicle_runtime.gd'));
-  for (const marker of ['await game._on_start_requested("coast", "mercedes")', 'grounded_wheels < 3', 'height_above_track', 'total_load < player.mass']) {
+  for (const marker of ['for vehicle_id in ["mercedes", "bugatti", "ford"]', 'await game._on_start_requested("coast", vehicle_id)', 'Input.action_press("accelerate")', 'Input.action_press("brake")', 'player.shift_gear(1)', 'grounded_wheels < 3', 'height_above_track', 'total_load < player.mass']) {
     assert.ok(runtime.includes(marker), marker);
   }
 });
