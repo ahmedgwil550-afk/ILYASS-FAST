@@ -43,6 +43,9 @@ var selected_track := "coast"
 var selected_vehicle_id := "mercedes"
 var track_lamps: Array[OmniLight3D] = []
 var finish_gate: Node3D
+var road_dry_albedo := Color(0.11, 0.12, 0.13)
+var road_base_roughness := 0.9
+var road_base_metallic := 0.03
 var weather: RacingWeatherSystem
 
 func _ready() -> void:
@@ -323,6 +326,13 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 			child.queue_free()
 	var builder := CircuitBuilder.new()
 	track_data = builder.build(self, selected_track)
+	var road_node := track_data.get("road") as MeshInstance3D
+	if road_node != null and road_node.mesh != null:
+		var road_material := road_node.mesh.surface_get_material(0) as StandardMaterial3D
+		if road_material != null:
+			road_dry_albedo = road_material.albedo_color
+			road_base_roughness = road_material.roughness
+			road_base_metallic = road_material.metallic
 	var environment := TrackEnvironment.new()
 	environment.name = "World_Environment_Geometry"
 	add_child(environment)
@@ -496,6 +506,7 @@ func _physics_process(delta: float) -> void:
 			player.set_weather_conditions(weather.wetness, wind)
 		for rival in rivals:
 			rival.set_weather_conditions(weather.wetness, wind)
+		_update_road_weather(weather.wetness)
 
 	# Lap timing and progress are advanced on the fixed physics clock.
 	if not race_started or player == null or paused_by_user:
@@ -506,6 +517,22 @@ func _physics_process(delta: float) -> void:
 	_update_progress()
 	if controls != null:
 		controls.update_race(player.get_speed_kmh(), player.get_rpm(), player.get_gear(), race_progress, current_lap, TOTAL_LAPS, race_time, is_night, camera_cockpit, player.is_drifting(), race_finished)
+
+func _update_road_weather(wetness: float) -> void:
+	if track_data.is_empty():
+		return
+	var road_node := track_data.get("road") as MeshInstance3D
+	if road_node == null or road_node.mesh == null:
+		return
+	var road_material := road_node.mesh.surface_get_material(0) as StandardMaterial3D
+	if road_material == null:
+		return
+	var moisture := clampf(wetness, 0.0, 1.0)
+	# A continuous water film darkens the asphalt, increases specular response,
+	# and reduces microscopic roughness as rain accumulates.
+	road_material.albedo_color = road_dry_albedo.lerp(road_dry_albedo * 0.68, moisture)
+	road_material.roughness = lerpf(road_base_roughness, 0.22, moisture)
+	road_material.metallic = lerpf(road_base_metallic, 0.14, moisture)
 
 func _process(delta: float) -> void:
 	if showroom_car != null and not race_started:
