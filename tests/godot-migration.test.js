@@ -302,3 +302,14 @@ test('Godot CI runs headless vehicle dynamics tests after project import', () =>
     assert.ok(physicsTests.includes(check), check + ' must run');
   }
 });
+
+
+test('Godot CI simulates a car on the actual track scene before accepting physics', () => {
+  const workflow = read('.github/workflows/godot-validation.yml');
+  const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
+  assert.ok(workflow.includes('Run full vehicle-on-track physics runtime test'));
+  assert.ok(workflow.includes('res://scripts/validate_vehicle_runtime.gd'));
+  for (const marker of ['await game._on_start_requested("coast", "mercedes")', 'grounded_wheels < 3', 'height_above_track', 'total_load < player.mass']) {
+    assert.ok(runtime.includes(marker), marker);
+  }
+});
