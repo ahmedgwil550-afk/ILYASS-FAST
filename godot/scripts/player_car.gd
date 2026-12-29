@@ -65,6 +65,7 @@ var water_surface_y := 0.35
 var water_submerged_fraction := 0.0
 var wheel_rays: Array[RayCast3D] = []
 var wheel_pivots: Array[Node3D] = []
+var visual_wheels_spin_on_x := false
 var headlights: Array[SpotLight3D] = []
 var dust_particles: GPUParticles3D
 var spray_particles: GPUParticles3D
@@ -148,7 +149,71 @@ func _setup_visual() -> void:
 	visual.position = Vector3(0.0, -0.39, 0.0)
 	add_child(visual)
 	if car_model_path.ends_with(".glb"):
+		visual_wheels_spin_on_x = false
 		_setup_visual_wheel_pivots(visual)
+	else:
+		visual_wheels_spin_on_x = true
+		_setup_fbx_visual_wheel_pivots(visual)
+
+func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
+	# FBX car assets use +Z as forward and +X as the wheel axle.
+	# Detect the four wheel assemblies by their authored mesh names,
+	# group adjacent rim/tyre pieces by position, then rotate each assembly.
+	var groups: Array[Dictionary] = []
+	var meshes := visual.find_children("*", "MeshInstance3D", true, false)
+	for candidate in meshes:
+		var mesh_node := candidate as MeshInstance3D
+		if mesh_node == null or mesh_node.mesh == null:
+			continue
+		var label := mesh_node.name.to_lower()
+		if "wheelbrake" in label or "brake" in label or "caliper" in label or "disc" in label:
+			continue
+		var is_wheel_part := "wheel" in label or "tyre" in label or "tire" in label or "rim speedline" in label
+		if not is_wheel_part:
+			continue
+		var center_world := mesh_node.global_transform * mesh_node.get_aabb().get_center()
+		var center_local := visual.to_local(center_world)
+		if absf(center_local.y) > 1.25 or absf(center_local.x) < 0.45 or absf(center_local.z) < 0.45:
+			continue
+		var group_index := -1
+		for i in range(groups.size()):
+			if (groups[i]["center"] as Vector3).distance_to(center_local) < 0.48:
+				group_index = i
+				break
+		if group_index < 0:
+			groups.append({"center": center_local, "meshes": [mesh_node], "count": 1})
+		else:
+			var group: Dictionary = groups[group_index]
+			var count: int = int(group["count"])
+			group["center"] = ((group["center"] as Vector3) * float(count) + center_local) / float(count + 1)
+			(group["meshes"] as Array).append(mesh_node)
+			group["count"] = count + 1
+			groups[group_index] = group
+
+	# Front wheels are at positive local Z for these FBX sources; left wheels
+	# are at negative local X. Keep the same four-wheel order as the physics rays.
+	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ac: Vector3 = a["center"]
+		var bc: Vector3 = b["center"]
+		var a_front := ac.z > 0.0
+		var b_front := bc.z > 0.0
+		if a_front != b_front:
+			return a_front
+		return ac.x < bc.x
+	)
+	if groups.size() > 4:
+		groups.resize(4)
+	for i in range(groups.size()):
+		var group: Dictionary = groups[i]
+		var pivot := Node3D.new()
+		pivot.name = "Wheel_Pivot_%d" % i
+		pivot.position = group["center"]
+		visual.add_child(pivot)
+		wheel_pivots.append(pivot)
+		for mesh_node in group["meshes"]:
+			(mesh_node as MeshInstance3D).reparent(pivot, true)
+	if wheel_pivots.size() != 4:
+		push_warning("Detected %d FBX wheel assemblies for %s; expected four." % [wheel_pivots.size(), car_model_path])
 
 func _setup_visual_wheel_pivots(visual: Node3D) -> void:
 	# Wheel pivots are authored in the GLB's pre-rotated coordinate frame.
@@ -599,7 +664,10 @@ func _update_visual_wheels(delta: float) -> void:
 		wheel_rotation_angles[i] = wrapf(wheel_rotation_angles[i] + wheel_angular_speeds[i] * delta, -TAU * 1000.0, TAU * 1000.0)
 	for i in range(wheel_pivots.size()):
 		var pivot := wheel_pivots[i]
-		pivot.rotation.z = wheel_rotation_angles[i]
+		if visual_wheels_spin_on_x:
+			pivot.rotation.x = wheel_rotation_angles[i]
+		else:
+			pivot.rotation.z = wheel_rotation_angles[i]
 		if i < 2:
 			pivot.rotation.y = -steering_input * lerpf(front_steer_max, 0.17, clampf(last_speed / 62.0, 0.0, 1.0))
 
