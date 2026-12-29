@@ -309,7 +309,7 @@ test('Godot CI simulates a car on the actual track scene before accepting physic
   const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
   assert.ok(workflow.includes('Run full vehicle-on-track physics runtime test'));
   assert.ok(workflow.includes('res://scripts/validate_vehicle_runtime.gd'));
-  for (const marker of ['for vehicle_id in ["mercedes", "bugatti", "ford"]', 'await game._on_start_requested("coast", vehicle_id)', 'Input.action_press("accelerate")', 'Input.action_press("brake")', 'player.shift_gear(1)', 'grounded_wheels < 3', 'height_above_track', 'total_load < player.mass']) {
+  for (const marker of ['for vehicle_id in ["mercedes", "bugatti", "ford"]', 'await game._on_start_requested("coast", vehicle_id)', 'Runtime_Physics_Test_Runway', 'player.set_physics_inputs(0.0, 1.0, 0.0)', 'player.set_physics_inputs(0.0, 0.0, 1.0)', 'player.shift_gear(1)', 'grounded_wheels < 3', 'height_above_track', 'total_load < player.mass']) {
     assert.ok(runtime.includes(marker), marker);
   }
 });
@@ -325,8 +325,8 @@ test('physical wheel rotation is integrated over time instead of resetting each 
 
 test('physics runtime test exercises actual throttle, braking and manual shifting', () => {
   const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
-  assert.ok(runtime.includes('Input.action_press("accelerate")'));
-  assert.ok(runtime.includes('Input.action_press("brake")'));
+  assert.ok(runtime.includes('player.set_physics_inputs(0.0, 1.0, 0.0)'));
+  assert.ok(runtime.includes('player.set_physics_inputs(0.0, 0.0, 1.0)'));
   assert.ok(runtime.includes('player.shift_gear(1)'));
   assert.ok(runtime.includes('driven_speed < 5.0'));
   assert.ok(runtime.includes('braked_speed >= driven_speed * 0.88'));
