@@ -313,3 +313,21 @@ test('Godot CI simulates a car on the actual track scene before accepting physic
     assert.ok(runtime.includes(marker), marker);
   }
 });
+
+
+test('physical wheel rotation is integrated over time instead of resetting each frame', () => {
+  const car = read('godot/scripts/player_car.gd');
+  assert.ok(car.includes('var wheel_rotation_angles: Array[float]'));
+  assert.ok(car.includes('wheel_rotation_angles[i] + wheel_angular_speeds[i] * delta'));
+  assert.ok(car.includes('pivot.rotation.z = wheel_rotation_angles[i]'));
+  assert.ok(!car.includes('pivot.rotation.z = wheel_angular_speeds[i] * delta'));
+});
+
+test('physics runtime test exercises actual throttle, braking and manual shifting', () => {
+  const runtime = read('godot/scripts/validate_vehicle_runtime.gd');
+  assert.ok(runtime.includes('Input.action_press("accelerate")'));
+  assert.ok(runtime.includes('Input.action_press("brake")'));
+  assert.ok(runtime.includes('player.shift_gear(1)'));
+  assert.ok(runtime.includes('driven_speed < 5.0'));
+  assert.ok(runtime.includes('braked_speed >= driven_speed * 0.88'));
+});
