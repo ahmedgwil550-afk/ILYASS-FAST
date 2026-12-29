@@ -45,6 +45,9 @@ var wheel_compressions: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var wheel_normal_loads: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var wheel_contacts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var wheel_surface_grip: Array[float] = [1.0, 1.0, 1.0, 1.0]
+var tyre_temperatures: Array[float] = [78.0, 78.0, 78.0, 78.0]
+var tyre_wear: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var brake_temperatures: Array[float] = [80.0, 80.0, 80.0, 80.0]
 var abs_active := false
 var traction_control_active := false
 var weather_wetness := 0.0
@@ -440,15 +443,12 @@ func _apply_wheel_forces(delta: float) -> void:
 		var surface: Dictionary = SurfaceDatabase.resolve(ray.get_collider(), weather_wetness)
 		var surface_mu := float(surface["mu"])
 		var wetness := float(surface["wetness"])
-		# Water film can cause hydroplaning at speed; the effect scales with
-		# water depth and speed instead of using an arbitrary world-coordinate rule.
-		if water_submerged_fraction > 0.0:
-			var hydroplane := clampf((speed - 12.0) / 24.0, 0.0, 0.72)
-			surface_mu *= 1.0 - hydroplane * water_submerged_fraction
-		if is_front:
-			wheel_surface_grip[i] = surface_mu
-		else:
-			wheel_surface_grip[i] = surface_mu
+		var surface_sensitivity := float(surface.get("wet_sensitivity", 1.0))
+		var tyre_temperature_factor := clampf(1.03 - absf(tyre_temperatures[i] - 88.0) / 185.0, 0.64, 1.03)
+		var tyre_wear_factor := 1.0 - tyre_wear[i] * 0.30
+		var hydroplane_factor := clampf((absf(longitudinal_speed) - 18.0) / 28.0, 0.0, 0.58) * wetness * surface_sensitivity
+		surface_mu *= tyre_temperature_factor * tyre_wear_factor * (1.0 - hydroplane_factor)
+		wheel_surface_grip[i] = surface_mu
 
 		var slip_ratio := TireModel.slip_ratio(wheel_angular_speeds[i], wheel_radius, longitudinal_speed)
 		var slip_angle := atan2(-lateral_speed, maxf(absf(longitudinal_speed), 1.8))
@@ -465,6 +465,8 @@ func _apply_wheel_forces(delta: float) -> void:
 		var brake_torque := (3700.0 * brake_front_bias) * brake_input if is_front else (3700.0 * (1.0 - brake_front_bias)) * brake_input
 		if not is_front and handbrake_input:
 			brake_torque = maxf(brake_torque, HANDBRAKE_TORQUE)
+		var brake_fade := clampf(1.0 - maxf(0.0, brake_temperatures[i] - 520.0) * 0.0011, 0.56, 1.0)
+		brake_torque *= brake_fade
 		var braking_slip := slip_ratio < -0.17 and brake_torque > 0.0
 		var abs_factor := 1.0
 		if braking_slip:
@@ -478,7 +480,7 @@ func _apply_wheel_forces(delta: float) -> void:
 			traction_control_active = true
 		drive_torque *= traction_factor
 
-		var effective_wetness := wetness * float(surface.get("wet_sensitivity", 1.0))
+		var effective_wetness := wetness * surface_sensitivity
 		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, effective_wetness)
 		var longitudinal_force := float(tyre["longitudinal"])
 		var lateral_force := float(tyre["lateral"])
@@ -487,6 +489,16 @@ func _apply_wheel_forces(delta: float) -> void:
 			longitudinal_force -= signf(longitudinal_speed) * rolling_force
 
 		apply_force(wheel_forward * longitudinal_force + wheel_right * lateral_force, offset)
+
+		# Tire carcass temperature and tread wear respond to slip work; brakes
+		# heat under braking and cool through airflow.
+		var slip_energy_rate := absf(longitudinal_force * (wheel_angular_speeds[i] * wheel_radius - longitudinal_speed)) + absf(lateral_force * lateral_speed)
+		var tyre_cooling := 0.28 + speed * 0.018
+		tyre_temperatures[i] = clampf(tyre_temperatures[i] + (slip_energy_rate * 0.000035 - tyre_cooling) * delta, 25.0, 165.0)
+		tyre_wear[i] = clampf(tyre_wear[i] + slip_energy_rate * delta * 0.00000000016, 0.0, 1.0)
+		var brake_heat := brake_torque * absf(wheel_angular_speeds[i]) * 0.000012
+		var brake_cooling := 0.42 + speed * 0.014
+		brake_temperatures[i] = clampf(brake_temperatures[i] + (brake_heat - brake_cooling) * delta, 20.0, 950.0)
 
 		# Wheel rotational inertia couples drivetrain torque, braking torque,
 		# and road force. This is what makes wheelspin and lockup emerge naturally.
@@ -502,18 +514,34 @@ func _apply_wheel_forces(delta: float) -> void:
 	_apply_anti_roll_bar(0, 1, front_anti_roll_rate)
 	_apply_anti_roll_bar(2, 3, rear_anti_roll_rate)
 
-	# Water immersion: progressive buoyancy and hydrodynamic drag, not a fixed
-	# upward impulse. The centre of buoyancy is below the centre of mass.
+	# Water is solved at four wheel/chassis sample points. Each submerged
+	# sample contributes buoyancy at its own offset and hydrodynamic drag.
 	water_submerged_fraction = 0.0
+	var active_water_area: Area3D = null
 	for area in water_sensor.get_overlapping_areas():
 		if area.has_meta("water_surface"):
-			var surface_y := float(area.get_meta("water_surface_y")) if area.has_meta("water_surface_y") else water_surface_y
-			var bottom_y := global_position.y - 0.55
-			water_submerged_fraction = maxf(water_submerged_fraction, clampf((surface_y - bottom_y) / 1.15, 0.0, 1.0))
+			active_water_area = area as Area3D
+			break
+	if active_water_area != null:
+		var base_surface_y := float(active_water_area.get_meta("water_surface_y")) if active_water_area.has_meta("water_surface_y") else water_surface_y
+		var water_origin: Vector3 = active_water_area.get_meta("water_origin") if active_water_area.has_meta("water_origin") else active_water_area.global_position
+		var wave_time := float(Time.get_ticks_msec()) * 0.001
+		var total_submersion := 0.0
+		for i in range(wheel_rays.size()):
+			var wheel_center := wheel_rays[i].global_position - global_transform.basis.y * (REST_LENGTH + wheel_radius * 0.52)
+			var water_local := wheel_center - water_origin
+			var wave_a := sin(water_local.x * 0.035 + wave_time * 0.38) * cos(water_local.z * 0.026 - wave_time * 0.266)
+			var wave_b := sin((water_local.x + water_local.z) * 0.045 - wave_time * 0.18)
+			var local_surface_y := base_surface_y + (wave_a + wave_b * 0.35) * 0.09
+			var tyre_bottom_y := wheel_center.y - wheel_radius
+			var submersion := clampf((local_surface_y - tyre_bottom_y) / maxf(wheel_radius * 2.0, 0.1), 0.0, 1.0)
+			total_submersion += submersion
+			var wheel_buoyancy := mass * 9.8 * 0.26 * 1.04 * submersion
+			var buoyancy_offset: Vector3 = wheel_center - global_position
+			apply_force(Vector3.UP * wheel_buoyancy, buoyancy_offset)
+		water_submerged_fraction = total_submersion / float(maxi(wheel_rays.size(), 1))
 	if water_submerged_fraction > 0.0:
-		var buoyancy := mass * 9.8 * water_submerged_fraction * 1.04
-		apply_force(Vector3.UP * buoyancy, Vector3(0.0, -0.32, 0.0))
-		var water_drag := 1.8 + water_submerged_fraction * 5.2
+		var water_drag := 1.2 + water_submerged_fraction * 6.0
 		apply_central_force(-linear_velocity * water_drag)
 		throttle_input *= 1.0 - water_submerged_fraction * 0.72
 		brake_input = maxf(brake_input, water_submerged_fraction * 0.3)
