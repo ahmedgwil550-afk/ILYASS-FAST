@@ -412,7 +412,7 @@ func _spawn_cars() -> void:
 	player.look_at(player.global_position + tangent, Vector3.UP)
 	var start_offsets := [Vector2(-2.8, 2), Vector2(2.8, 4), Vector2(0.0, 6)]
 	for i in range(start_offsets.size()):
-		var rival := PlayerCar.new()
+		var rival: PlayerCar = PlayerCar.new()
 		rival.name = "Rival_GT3_%d" % (i + 1)
 		var start_index := posmod(count - int(start_offsets[i].y), count)
 		rival.configure(points, true, selected_track, _vehicle_model_path(selected_vehicle_id))
@@ -556,7 +556,7 @@ func _update_day_night(phase: float, night_amount: float) -> void:
 	sun.light_color = Color(1.0, 0.82, 0.65).lerp(Color(0.25, 0.36, 0.62), night_amount)
 	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount) * lerpf(1.0, 0.72, weather.cloudiness if weather != null else 0.0)
 	world_environment.environment.background_energy_multiplier = lerpf(1.0, 0.42, night_amount)
-	var sky_center := player.global_position if player != null else Vector3.ZERO
+	var sky_center: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var sun_direction := -sun.global_transform.basis.z.normalized()
 	sun_disc.global_position = sky_center + sun_direction * 520.0
 	sun_disc.visible = sun_direction.y > -0.08
@@ -590,13 +590,13 @@ func _update_progress() -> void:
 	var best := INF
 	for offset in range(-35, 45):
 		var index := posmod(progress_index + offset, count)
-		var distance := player.global_position.distance_squared_to(points[index])
+		var distance: float = player.global_position.distance_squared_to(points[index])
 		if distance < best:
 			best = distance
 			nearest = index
 	if best > 3600.0:
 		for i in range(count):
-			var distance := player.global_position.distance_squared_to(points[i])
+			var distance: float = player.global_position.distance_squared_to(points[i])
 			if distance < best:
 				best = distance
 				nearest = i
