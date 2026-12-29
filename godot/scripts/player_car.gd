@@ -34,6 +34,7 @@ var headlights: Array[SpotLight3D] = []
 var dust_particles: GPUParticles3D
 var spray_particles: GPUParticles3D
 var skid_particles: GPUParticles3D
+var water_drag_active := false
 var ai_progress := 0
 var ai_tick := 0.0
 var last_speed := 0.0
@@ -53,6 +54,10 @@ func _ready() -> void:
 	can_sleep = false
 	continuous_cd = true
 	max_contacts_reported = 8
+	gravity_scale = 1.0
+	collision_layer = 1
+	collision_mask = 1
+	axis_lock_angular_y = false
 	_setup_chassis()
 	_setup_visual()
 	_setup_suspension_rays()
@@ -362,11 +367,13 @@ func _apply_wheel_forces(_delta: float) -> void:
 			brake_level = maxf(brake_level, 0.96)
 		if absf(longitudinal_speed) > 0.35:
 			longitudinal_force -= signf(longitudinal_speed) * brake_level * MAX_BRAKE_FORCE * 0.25
-		var grip := MAX_TIRE_GRIP
+		var surface_grip := 1.0
+		var surface_object := ray.get_collider()
+		if surface_object is Node and surface_object.has_meta("surface_grip"):
+			surface_grip = float(surface_object.get_meta("surface_grip"))
+		var grip := MAX_TIRE_GRIP * surface_grip
 		if not is_front and drift_condition:
 			grip = 0.72 if handbrake_input else 0.92
-		if track_theme == "coast" and global_position.x > 240.0:
-			grip *= 0.86
 		var max_tire_force := normal_force * grip
 		var tire_force_length := Vector2(lateral_force, longitudinal_force).length()
 		if tire_force_length > max_tire_force and tire_force_length > 0.001:
@@ -375,6 +382,16 @@ func _apply_wheel_forces(_delta: float) -> void:
 			longitudinal_force *= force_scale
 		apply_force(wheel_right * lateral_force + wheel_forward * longitudinal_force, offset)
 
+	water_drag_active = false
+	for area in get_overlapping_areas():
+		if area.has_meta("water_surface"):
+			water_drag_active = true
+			break
+	if water_drag_active:
+		apply_central_force(Vector3.UP * mass * 7.2)
+		apply_central_force(-linear_velocity * 2.8)
+		throttle_input *= 0.38
+		brake_input = maxf(brake_input, 0.18)
 	if nitro_active:
 		apply_central_force(-global_transform.basis.z * 720.0)
 	apply_central_force(Vector3.DOWN * speed * speed * 0.36)
@@ -400,5 +417,5 @@ func _update_effects() -> void:
 		nearest_track_distance = minf(nearest_track_distance, global_position.distance_to(track_point))
 	var offroad := nearest_track_distance > 10.5
 	dust_particles.emitting = last_speed > 8.0 and (drift_active or offroad) and track_theme == "desert"
-	spray_particles.emitting = last_speed > 8.0 and track_theme == "coast" and global_position.x > 235.0 and global_position.x < 420.0
+	spray_particles.emitting = last_speed > 5.0 and water_drag_active
 	skid_particles.emitting = last_speed > 13.0 and drift_active and not spray_particles.emitting
