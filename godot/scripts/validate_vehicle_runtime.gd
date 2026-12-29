@@ -32,6 +32,10 @@ func _run_full_physics_suite() -> void:
 			await physics_frame
 
 		var player: PlayerCar = game.player
+		if player.wheel_pivots.size() != 4:
+			push_error("VEHICLE_RUNTIME_TEST: %s visual wheel assemblies detected=%d (expected 4)" % [vehicle_id, player.wheel_pivots.size()])
+			quit(1)
+			return
 		var start_point: Vector3 = game.track_data.points[0]
 		var start_position: Vector3 = player.global_position
 		var height_above_track := player.global_position.y - start_point.y
@@ -92,6 +96,14 @@ func _run_full_physics_suite() -> void:
 			return
 		if player.engine_rpm <= 950.0:
 			push_error("VEHICLE_RUNTIME_TEST: %s engine RPM did not respond to throttle" % vehicle_id)
+			quit(1)
+			return
+		var animated_wheels := 0
+		for rotation_angle in player.wheel_rotation_angles:
+			if absf(float(rotation_angle)) > 0.1:
+				animated_wheels += 1
+		if animated_wheels < 2:
+			push_error("VEHICLE_RUNTIME_TEST: %s wheel visuals did not follow simulated rotation" % vehicle_id)
 			quit(1)
 			return
 
