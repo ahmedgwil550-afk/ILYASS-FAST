@@ -28,7 +28,7 @@ func _build_ground(track_points: Array[Vector3]) -> void:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var divisions := 84
+	var divisions := 160
 	var world_size := 1900.0
 	var stride := divisions + 1
 	for z_index in range(stride):
