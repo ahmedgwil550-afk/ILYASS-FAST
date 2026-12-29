@@ -76,7 +76,7 @@ test('mobile HUD uses compact transparent clutch, gear and bottle-nitro controls
     assert.ok(ui.includes(token), `${token} exists`);
   }
   assert.ok(ui.includes('Color(0.08, 0.16, 0.23, 0.34)'), 'nitro button is translucent');
-  assert.ok(ui.includes('Vector2(58, 58)'), 'clutch button is compact');
+  assert.ok(ui.includes('Vector2(54, 44)'), 'clutch button is smaller and compact');
   assert.ok(player.includes('func shift_gear(direction: int)'));
   assert.ok(race.includes('controls.gear_up_requested.connect(_shift_gear_up)'));
   assert.ok(race.includes('controls.gear_down_requested.connect(_shift_gear_down)'));
@@ -190,4 +190,33 @@ test('iOS export produces an unsigned Xcode project before packaging the IPA', (
   assert.ok(build.includes("find \"$ROOT/dist/ios-export\" -maxdepth 4 -type d -name '*.xcodeproj'"), 'Xcode project is discovered as a directory');
   assert.ok(!build.includes('unzip -tq dist/ILYASS-FAST-ios.zip'), 'the Xcode project directory is not mistaken for a ZIP archive');
   assert.ok(build.includes('trap on_error ERR'), 'failed build commands expose the exact failing line');
+});
+
+
+test('race begins from a physics-ready starting grid and the garage previews selectable vehicles', () => {
+  const race = read('godot/scripts/race_game.gd');
+  const menu = read('godot/scripts/main_menu.gd');
+  const controls = read('godot/scripts/touch_controls.gd');
+
+  assert.ok(race.includes('Garage_Floor'));
+  assert.ok(race.includes('Garage_Back_Wall'));
+  assert.ok(race.includes('Garage_Showroom_Camera'));
+  assert.ok(menu.includes('RACING GARAGE'));
+  assert.ok(menu.includes('Vehicle_'));
+  assert.ok(menu.includes('vehicle_selected.emit(vehicle_id)'));
+  assert.ok(race.includes('Starting_Grid_Support'));
+  assert.ok(race.includes('await get_tree().physics_frame'));
+  assert.ok(race.includes('player.freeze = true'));
+  assert.ok(race.includes('player.freeze = false'));
+  assert.ok(race.includes('controls.set_start_countdown(count_down)'));
+  assert.ok(controls.includes('func set_start_countdown(value: String)'));
+});
+
+test('mobile race controls remain translucent and compact', () => {
+  const controls = read('godot/scripts/touch_controls.gd');
+  assert.ok(controls.includes('Color(tint.r, tint.g, tint.b, 0.25)'));
+  assert.ok(controls.includes('Vector2(58, 88)'));
+  assert.ok(controls.includes('Vector2(54, 72)'));
+  assert.ok(controls.includes('Vector2(54, 44)'));
+  assert.ok(controls.includes('Vector2(46, 40)'));
 });

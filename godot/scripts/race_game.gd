@@ -7,6 +7,7 @@ const TouchControls = preload("res://scripts/touch_controls.gd")
 const MainMenu = preload("res://scripts/main_menu.gd")
 const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
 const TOTAL_LAPS := 2
+const START_GRID_ROAD_LIFT := 0.14
 
 var track_data: Dictionary = {}
 var player: PlayerCar
@@ -147,6 +148,33 @@ func _build_reflection_probe() -> void:
 	add_child(probe)
 
 func _build_showroom() -> void:
+	# A visible, lit garage floor and backdrop behind the transparent menu.
+	var floor := MeshInstance3D.new()
+	floor.name = "Garage_Floor"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(52, 52)
+	floor.mesh = floor_mesh
+	floor.position = Vector3(0, -0.42, 0)
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.045, 0.065, 0.085)
+	floor_material.metallic = 0.42
+	floor_material.roughness = 0.34
+	floor.material_override = floor_material
+	add_child(floor)
+
+	var back_wall := MeshInstance3D.new()
+	back_wall.name = "Garage_Back_Wall"
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(52, 13, 0.55)
+	back_wall.mesh = wall_mesh
+	back_wall.position = Vector3(0, 6.0, -12.5)
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = Color(0.018, 0.035, 0.055)
+	wall_material.metallic = 0.32
+	wall_material.roughness = 0.52
+	back_wall.material_override = wall_material
+	add_child(back_wall)
+
 	var platform := MeshInstance3D.new()
 	var disk := CylinderMesh.new()
 	disk.top_radius = 4.8
@@ -162,7 +190,7 @@ func _build_showroom() -> void:
 	platform.position.y = -0.24
 	platform.name = "Showroom_Rotation_Platform"
 	add_child(platform)
-	var showroom_line := MeshInstance3D.new()
+
 	var ring := TorusMesh.new()
 	ring.inner_radius = 4.55
 	ring.outer_radius = 4.62
@@ -174,16 +202,35 @@ func _build_showroom() -> void:
 	ring_material.emission = Color(0.02, 0.28, 0.6)
 	ring_material.emission_energy_multiplier = 1.5
 	ring.material = ring_material
+	var showroom_line := MeshInstance3D.new()
 	showroom_line.name = "Showroom_Accent_Ring"
 	showroom_line.mesh = ring
 	showroom_line.position.y = -0.04
 	add_child(showroom_line)
+
+	var key_light := OmniLight3D.new()
+	key_light.name = "Garage_Key_Light"
+	key_light.position = Vector3(1.5, 7.0, 5.0)
+	key_light.light_color = Color(0.72, 0.86, 1.0)
+	key_light.light_energy = 2.2
+	key_light.omni_range = 30.0
+	add_child(key_light)
+	var rim_light := OmniLight3D.new()
+	rim_light.name = "Garage_Rim_Light"
+	rim_light.position = Vector3(-7.0, 4.0, -5.0)
+	rim_light.light_color = Color(0.08, 0.52, 1.0)
+	rim_light.light_energy = 3.0
+	rim_light.omni_range = 22.0
+	add_child(rim_light)
+
 	_load_showroom_vehicle(selected_vehicle_id)
 	showroom_camera = Camera3D.new()
+	showroom_camera.name = "Garage_Showroom_Camera"
 	showroom_camera.current = true
-	showroom_camera.fov = 40.0
-	showroom_camera.position = Vector3(6.8, 3.0, 8.2)
-	showroom_camera.look_at(Vector3(0, 0.55, 0), Vector3.UP)
+	showroom_camera.fov = 43.0
+	showroom_camera.near = 0.08
+	showroom_camera.position = Vector3(8.2, 3.7, 10.8)
+	showroom_camera.look_at(Vector3(0, 0.72, 0), Vector3.UP)
 	add_child(showroom_camera)
 
 func _vehicle_model_path(vehicle_id: String) -> String:
@@ -242,6 +289,7 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	environment.name = "World_Environment_Geometry"
 	add_child(environment)
 	environment.build(track_data.points, selected_track)
+	_create_start_grid_support(track_data.points[0], (track_data.points[1] - track_data.points[0]).normalized())
 	_spawn_cars()
 	if reflection_probe != null:
 		reflection_probe.reparent(player, false)
@@ -265,9 +313,40 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	elapsed = 0.0
 	race_finished = false
 	paused_by_user = false
-	race_started = true
+	race_started = false
 	get_tree().paused = false
 	_update_day_night(0.0, 1.0 if selected_track == "neon" else 0.0)
+
+	# Let road collision and suspension rays enter physics before the start.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if controls != null:
+		for count_down in ["3", "2", "1", "GO!"]:
+			controls.set_start_countdown(count_down)
+			if count_down != "GO!":
+				await get_tree().create_timer(0.8).timeout
+	player.freeze = false
+	player.linear_velocity = Vector3.ZERO
+	player.angular_velocity = Vector3.ZERO
+	for rival in rivals:
+		rival.freeze = false
+		rival.linear_velocity = Vector3.ZERO
+		rival.angular_velocity = Vector3.ZERO
+	race_started = true
+	if controls != null:
+		controls.set_start_countdown("")
+
+func _create_start_grid_support(point: Vector3, tangent: Vector3) -> void:
+	var support := StaticBody3D.new()
+	support.name = "Starting_Grid_Support"
+	support.position = point + Vector3.UP * (START_GRID_ROAD_LIFT - 0.19)
+	support.look_at(support.position + tangent, Vector3.UP)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(17.0, 0.38, 28.0)
+	shape.shape = box
+	support.add_child(shape)
+	add_child(support)
 
 func _spawn_cars() -> void:
 	var points: Array[Vector3] = track_data.points
@@ -277,6 +356,7 @@ func _spawn_cars() -> void:
 	player = PlayerCar.new()
 	player.name = "Player_" + selected_vehicle_id.to_upper()
 	player.configure(points, false, selected_track, _vehicle_model_path(selected_vehicle_id))
+	player.freeze = true
 	add_child(player)
 	player.global_position = points[0] + right * 2.8 + Vector3(0, 0.68, 0)
 	player.look_at(player.global_position + tangent, Vector3.UP)
@@ -287,6 +367,7 @@ func _spawn_cars() -> void:
 		var start_index := posmod(count - int(start_offsets[i].y), count)
 		rival.configure(points, true, selected_track, _vehicle_model_path(selected_vehicle_id))
 		rival.ai_progress = start_index
+		rival.freeze = true
 		add_child(rival)
 		var p: Vector3 = points[start_index]
 		var rival_tangent := (points[(start_index + 1) % count] - points[(start_index - 1 + count) % count]).normalized()

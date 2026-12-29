@@ -61,22 +61,22 @@ func _build_ui() -> void:
 	wheel.anchor_left = 0.0
 	wheel.anchor_top = 1.0
 	wheel.anchor_bottom = 1.0
-	wheel.offset_left = 22
-	wheel.offset_top = -158
-	wheel.offset_right = 158
-	wheel.offset_bottom = -22
+	wheel.offset_left = 18
+	wheel.offset_top = -138
+	wheel.offset_right = 138
+	wheel.offset_bottom = -18
 	var wheel_style := StyleBoxFlat.new()
 	wheel_style.bg_color = Color(0.035, 0.055, 0.075, 0.28)
 	wheel_style.border_color = Color(0.82, 0.9, 1.0, 0.5)
 	wheel_style.set_border_width_all(2)
-	wheel_style.set_corner_radius_all(68)
+	wheel_style.set_corner_radius_all(60)
 	wheel.add_theme_stylebox_override("panel", wheel_style)
 	var wheel_label := Label.new()
 	wheel_label.text = "◉"
 	wheel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wheel_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	wheel_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wheel_label.add_theme_font_size_override("font_size", 42)
+	wheel_label.add_theme_font_size_override("font_size", 36)
 	wheel_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0, 0.82))
 	wheel.add_child(wheel_label)
 	wheel.gui_input.connect(_on_wheel_input)
@@ -88,10 +88,10 @@ func _build_ui() -> void:
 	nitro.anchor_left = 0.0
 	nitro.anchor_top = 1.0
 	nitro.anchor_bottom = 1.0
-	nitro.offset_left = 178
-	nitro.offset_top = -105
-	nitro.offset_right = 250
-	nitro.offset_bottom = -33
+	nitro.offset_left = 150
+	nitro.offset_top = -94
+	nitro.offset_right = 208
+	nitro.offset_bottom = -36
 	nitro.text = ""
 	var nitro_style := StyleBoxFlat.new()
 	nitro_style.bg_color = Color(0.08, 0.16, 0.23, 0.34)
@@ -111,12 +111,12 @@ func _build_ui() -> void:
 	root.add_child(nitro)
 
 	# Small translucent pedals and clutch, grouped at the right edge.
-	_add_hold_button(root, "BRAKE", "brake", Vector2(-190, -112), Vector2(68, 92), Color(0.75, 0.28, 0.24))
-	_add_hold_button(root, "GAS", "accelerate", Vector2(-94, -132), Vector2(70, 112), Color(0.22, 0.72, 0.42))
-	_add_hold_button(root, "CLUTCH", "clutch", Vector2(-274, -78), Vector2(58, 58), Color(0.42, 0.58, 0.78))
-	_add_hold_button(root, "HANDBRAKE", "handbrake", Vector2(178, -174), Vector2(72, 48), Color(0.72, 0.42, 0.24))
-	_add_action_button(root, "+", Vector2(-274, -142), Vector2(58, 52), func(): gear_up_requested.emit())
-	_add_action_button(root, "−", Vector2(-274, -202), Vector2(58, 52), func(): gear_down_requested.emit())
+	_add_hold_button(root, "BRAKE", "brake", Vector2(-144, -88), Vector2(54, 72), Color(0.75, 0.28, 0.24))
+	_add_hold_button(root, "GAS", "accelerate", Vector2(-76, -104), Vector2(58, 88), Color(0.22, 0.72, 0.42))
+	_add_hold_button(root, "CLUTCH", "clutch", Vector2(-212, -58), Vector2(54, 44), Color(0.42, 0.58, 0.78))
+	_add_hold_button(root, "HANDBRAKE", "handbrake", Vector2(-144, -150), Vector2(54, 40), Color(0.72, 0.42, 0.24))
+	_add_action_button(root, "+", Vector2(-212, -108), Vector2(46, 40), func(): gear_up_requested.emit())
+	_add_action_button(root, "−", Vector2(-212, -154), Vector2(46, 40), func(): gear_down_requested.emit())
 
 	_add_top_button(root, "CAM", Vector2(-88, 12), func(): camera_toggle_requested.emit())
 	_add_top_button(root, "II", Vector2(-154, 12), func(): pause_requested.emit())
@@ -210,7 +210,7 @@ func _on_wheel_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			steer_active = true
-			steering_center = 90.0
+			steering_center = 78.0
 			_set_steering((event.position.x - steering_center) / 44.0)
 		else:
 			steer_active = false
@@ -281,6 +281,10 @@ func _build_finish_panel(parent: Control) -> void:
 	menu_button.pressed.connect(func(): return_to_menu_requested.emit())
 	box.add_child(menu_button)
 	parent.add_child(finish_panel)
+
+func set_start_countdown(value: String) -> void:
+	if status_label != null:
+		status_label.text = "RACE STARTS  ·  " + value if not value.is_empty() else "DAY  ·  LAP 1/2  ·  00:00"
 
 func update_race(speed_kmh: float, rpm: int, gear: int, progress: float, lap: int, total_laps: int, race_time: float, night: bool, cockpit: bool, drifting: bool, finished: bool = false) -> void:
 	if speed_label != null:
