@@ -10,7 +10,10 @@ const SURFACES := {
 	"sand": {"mu": 0.42, "rolling": 0.115, "roughness": 0.82, "wet_sensitivity": 0.18},
 	"snow": {"mu": 0.34, "rolling": 0.062, "roughness": 0.38, "wet_sensitivity": 0.08},
 	"ice": {"mu": 0.12, "rolling": 0.009, "roughness": 0.05, "wet_sensitivity": 0.0},
-	"metal": {"mu": 0.58, "rolling": 0.02, "roughness": 0.08, "wet_sensitivity": 0.66}
+	"metal": {"mu": 0.58, "rolling": 0.02, "roughness": 0.08, "wet_sensitivity": 0.66},
+	"wood": {"mu": 0.52, "rolling": 0.045, "roughness": 0.52, "wet_sensitivity": 0.3},
+	"rock": {"mu": 0.76, "rolling": 0.05, "roughness": 0.88, "wet_sensitivity": 0.24},
+	"water": {"mu": 0.08, "rolling": 0.18, "roughness": 0.0, "wet_sensitivity": 1.0}
 }
 
 static func resolve(collider: Object, world_wetness: float = 0.0) -> Dictionary:
