@@ -15,6 +15,8 @@ var rivals: Array[PlayerCar] = []
 var camera: Camera3D
 var world_environment: WorldEnvironment
 var sun: DirectionalLight3D
+var sun_disc: MeshInstance3D
+var moon_disc: MeshInstance3D
 var reflection_probe: ReflectionProbe
 var sky_material_ref: ProceduralSkyMaterial
 var controls: TouchControls
@@ -109,6 +111,34 @@ func _build_lighting() -> void:
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
+	var sun_mesh := SphereMesh.new()
+	sun_mesh.radius = 13.0
+	sun_mesh.height = 26.0
+	sun_disc = MeshInstance3D.new()
+	sun_disc.name = "Visible_Sun_Disc"
+	sun_disc.mesh = sun_mesh
+	var sun_material := StandardMaterial3D.new()
+	sun_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sun_material.albedo_color = Color(1.0, 0.72, 0.34)
+	sun_material.emission_enabled = true
+	sun_material.emission = Color(1.0, 0.46, 0.16)
+	sun_material.emission_energy_multiplier = 4.0
+	sun_disc.material_override = sun_material
+	add_child(sun_disc)
+	moon_disc = MeshInstance3D.new()
+	moon_disc.name = "Visible_Moon_Disc"
+	var moon_mesh := SphereMesh.new()
+	moon_mesh.radius = 8.0
+	moon_mesh.height = 16.0
+	moon_disc.mesh = moon_mesh
+	var moon_material := StandardMaterial3D.new()
+	moon_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	moon_material.albedo_color = Color(0.62, 0.75, 0.95)
+	moon_material.emission_enabled = true
+	moon_material.emission = Color(0.22, 0.32, 0.55)
+	moon_material.emission_energy_multiplier = 0.8
+	moon_disc.material_override = moon_material
+	add_child(moon_disc)
 
 func _apply_track_theme(track_id: String) -> void:
 	if sky_material_ref == null:
@@ -480,6 +510,12 @@ func _update_day_night(phase: float, night_amount: float) -> void:
 	sun.light_color = Color(1.0, 0.82, 0.65).lerp(Color(0.25, 0.36, 0.62), night_amount)
 	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount)
 	world_environment.environment.background_energy_multiplier = lerpf(1.0, 0.42, night_amount)
+	var sky_center := player.global_position if player != null else Vector3.ZERO
+	var sun_direction := -sun.global_transform.basis.z.normalized()
+	sun_disc.global_position = sky_center + sun_direction * 520.0
+	sun_disc.visible = sun_direction.y > -0.08
+	moon_disc.global_position = sky_center - sun_direction * 500.0
+	moon_disc.visible = night_amount > 0.35
 	if player != null:
 		player.set_night_mode(is_night)
 	for lamp in track_lamps:
