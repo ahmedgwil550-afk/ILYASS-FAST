@@ -14,9 +14,15 @@ command -v xcodebuild >/dev/null || {
   exit 1
 }
 
-# iOS export requires this platform texture format to be available.
+# iOS export requires ETC2/ASTC and must export the Xcode project only.
+# Godot must not start its own signed XCArchive step: the pipeline creates
+# an unsigned .app with xcodebuild below.
 if ! grep -Fqx 'textures/vram_compression/import_etc2_astc=true' godot/project.godot; then
   echo "ETC2/ASTC texture import must be enabled in godot/project.godot for iOS export." >&2
+  exit 1
+fi
+if ! grep -Fqx 'application/export_project_only=true' godot/export_presets.cfg; then
+  echo "The iOS preset must export the Xcode project only; automatic IPA archiving causes signing conflicts." >&2
   exit 1
 fi
 
@@ -28,6 +34,7 @@ mkdir -p dist
 rm -rf dist/ILYASS-FAST-ios.zip dist/xcode dist/derived dist/Payload dist/ILYASS-FAST.ipa dist/ILYASS-FAST-Godot-iOS.zip
 "$GODOT_BIN" --headless --path godot --export-release "iOS" "$ROOT/dist/ILYASS-FAST-ios.zip"
 test -s dist/ILYASS-FAST-ios.zip
+unzip -tq dist/ILYASS-FAST-ios.zip
 
 mkdir -p dist/xcode
 unzip -q dist/ILYASS-FAST-ios.zip -d dist/xcode
@@ -45,7 +52,11 @@ if [[ -z "$SCHEME" ]]; then
   exit 1
 fi
 
-xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$ROOT/dist/derived" CODE_SIGNING_ALLOWED=NO build
+# Override all signing-related Xcode settings. This build is intentionally
+# unsigned; a valid Apple development identity is required only at install time.
+xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+  -destination 'generic/platform=iOS' -derivedDataPath "$ROOT/dist/derived" \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
 APP_PATH="$(find dist/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
 if [[ -z "$APP_PATH" ]]; then
