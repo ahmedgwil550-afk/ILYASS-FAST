@@ -41,7 +41,8 @@ static func apply_surface_metadata(body: CollisionObject3D, surface_name: String
 	body.set_meta("surface_type", surface_name)
 	body.set_meta("surface_grip", float(profile["mu"]))
 	body.set_meta("rolling_resistance", float(profile["rolling"]))
-	var physics := PhysicsMaterial.new()
-	physics.friction = clampf(float(profile["mu"]), 0.05, 1.4)
-	physics.bounce = 0.0
-	body.physics_material_override = physics
+	if body is PhysicsBody3D:
+		var physics := PhysicsMaterial.new()
+		physics.friction = clampf(float(profile["mu"]), 0.05, 1.4)
+		physics.bounce = 0.0
+		(body as PhysicsBody3D).physics_material_override = physics
