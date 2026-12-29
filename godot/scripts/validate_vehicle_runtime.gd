@@ -66,8 +66,9 @@ func _run_full_physics_suite() -> void:
 		Input.action_release("accelerate")
 		var driven_speed := player.linear_velocity.length()
 		var driven_distance := player.global_position.distance_to(start_position)
+		var forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
 		if driven_speed < 5.0 or driven_distance < 3.0:
-			push_error("VEHICLE_RUNTIME_TEST: %s did not accelerate (speed=%.2f distance=%.2f)" % [vehicle_id, driven_speed, driven_distance])
+			push_error("VEHICLE_RUNTIME_TEST: %s did not accelerate (speed=%.2f forward=%.2f distance=%.2f)" % [vehicle_id, driven_speed, forward_speed, driven_distance])
 			quit(1)
 			return
 		if player.engine_rpm <= 950.0:
@@ -76,13 +77,26 @@ func _run_full_physics_suite() -> void:
 			return
 
 		# Braking test: service brake must materially reduce speed.
+		print("BRAKE_DIAG_BEGIN car=%s before_speed=%.3f forward=%.3f accel_action=%.2f throttle_state=%.2f wheel_omega=%s" % [
+			vehicle_id, driven_speed, forward_speed, Input.get_action_strength("accelerate"), player.throttle_input, str(player.wheel_angular_speeds)
+		])
 		Input.action_press("brake")
 		for frame in range(120):
 			await physics_frame
+		var brake_action_strength := Input.get_action_strength("brake")
+		var throttle_action_strength := Input.get_action_strength("accelerate")
+		var brake_state := player.brake_input
+		var throttle_state := player.throttle_input
+		var wheel_speeds_at_brake := str(player.wheel_angular_speeds)
+		var abs_state := player.abs_active
 		Input.action_release("brake")
 		var braked_speed := player.linear_velocity.length()
+		var braked_forward_speed := player.linear_velocity.dot(-player.global_transform.basis.z)
+		print("BRAKE_DIAG_END car=%s after_speed=%.3f forward=%.3f brake_action=%.2f brake_state=%.2f throttle_action=%.2f throttle_state=%.2f wheel_omega=%s ABS=%s" % [
+			vehicle_id, braked_speed, braked_forward_speed, brake_action_strength, brake_state, throttle_action_strength, throttle_state, wheel_speeds_at_brake, str(abs_state)
+		])
 		if braked_speed >= driven_speed * 0.88:
-			push_error("VEHICLE_RUNTIME_TEST: %s brakes failed (before=%.2f after=%.2f)" % [vehicle_id, driven_speed, braked_speed])
+			push_error("VEHICLE_RUNTIME_TEST: %s brakes failed (before=%.2f forward_before=%.2f after=%.2f forward_after=%.2f)" % [vehicle_id, driven_speed, forward_speed, braked_speed, braked_forward_speed])
 			quit(1)
 			return
 
