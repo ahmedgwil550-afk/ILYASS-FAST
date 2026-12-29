@@ -175,3 +175,16 @@ test('IPA builder has valid shell structure, checks ETC2 ASTC, and outputs both 
   assert.ok(build.includes('ILYASS-FAST-Godot-iOS.zip'));
   assert.ok(workflow.includes('run: bash -n scripts/build_ipa.sh'));
 });
+
+
+test('iOS export produces an unsigned Xcode project before packaging the IPA', () => {
+  const preset = read('godot/export_presets.cfg');
+  const build = read('scripts/build_ipa.sh');
+
+  assert.ok(preset.includes('application/export_project_only=true'), 'Godot exports project files without starting a signed archive');
+  assert.ok(build.includes('application/export_project_only=true'), 'builder rejects the signing-conflict export mode');
+  assert.ok(build.includes('CODE_SIGNING_ALLOWED=NO'));
+  assert.ok(build.includes('CODE_SIGNING_REQUIRED=NO'));
+  assert.ok(build.includes('CODE_SIGN_IDENTITY=""'));
+  assert.ok(build.includes('unzip -tq dist/ILYASS-FAST-ios.zip'), 'exported Xcode project archive is validated before use');
+});
