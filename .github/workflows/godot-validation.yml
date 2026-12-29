@@ -45,6 +45,10 @@ jobs:
             exit 1
           fi
           rm -f "$GODOT_LOG"
+      - name: Run Godot vehicle dynamics physics tests
+        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_dynamics.gd
+      - name: Run full vehicle-on-track physics runtime test
+        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_runtime.gd
       - name: Verify all three imported vehicle scenes contain renderable meshes
         run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --path godot --script res://scripts/validate_vehicle_imports.gd
       - name: Upload vehicle texture audit

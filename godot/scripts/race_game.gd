@@ -6,6 +6,7 @@ const PlayerCar = preload("res://scripts/player_car.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const MainMenu = preload("res://scripts/main_menu.gd")
 const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
+const WeatherSystem = preload("res://scripts/weather_system.gd")
 const TOTAL_LAPS := 2
 const START_GRID_ROAD_LIFT := 0.14
 
@@ -15,6 +16,8 @@ var rivals: Array[PlayerCar] = []
 var camera: Camera3D
 var world_environment: WorldEnvironment
 var sun: DirectionalLight3D
+var sun_disc: MeshInstance3D
+var moon_disc: MeshInstance3D
 var reflection_probe: ReflectionProbe
 var sky_material_ref: ProceduralSkyMaterial
 var controls: TouchControls
@@ -40,12 +43,17 @@ var selected_track := "coast"
 var selected_vehicle_id := "mercedes"
 var track_lamps: Array[OmniLight3D] = []
 var finish_gate: Node3D
+var weather: RacingWeatherSystem
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input_map()
 	_build_lighting()
 	_build_reflection_probe()
+	weather = WeatherSystem.new()
+	weather.name = "Dynamic_Weather_System"
+	weather.configure(6421, WeatherSystem.WeatherState.CLEAR)
+	add_child(weather)
 	menu = MainMenu.new()
 	add_child(menu)
 	menu.start_requested.connect(_on_start_requested)
@@ -109,6 +117,34 @@ func _build_lighting() -> void:
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
+	var sun_mesh := SphereMesh.new()
+	sun_mesh.radius = 13.0
+	sun_mesh.height = 26.0
+	sun_disc = MeshInstance3D.new()
+	sun_disc.name = "Visible_Sun_Disc"
+	sun_disc.mesh = sun_mesh
+	var sun_material := StandardMaterial3D.new()
+	sun_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sun_material.albedo_color = Color(1.0, 0.72, 0.34)
+	sun_material.emission_enabled = true
+	sun_material.emission = Color(1.0, 0.46, 0.16)
+	sun_material.emission_energy_multiplier = 4.0
+	sun_disc.material_override = sun_material
+	add_child(sun_disc)
+	moon_disc = MeshInstance3D.new()
+	moon_disc.name = "Visible_Moon_Disc"
+	var moon_mesh := SphereMesh.new()
+	moon_mesh.radius = 8.0
+	moon_mesh.height = 16.0
+	moon_disc.mesh = moon_mesh
+	var moon_material := StandardMaterial3D.new()
+	moon_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	moon_material.albedo_color = Color(0.62, 0.75, 0.95)
+	moon_material.emission_enabled = true
+	moon_material.emission = Color(0.22, 0.32, 0.55)
+	moon_material.emission_energy_multiplier = 0.8
+	moon_disc.material_override = moon_material
+	add_child(moon_disc)
 
 func _apply_track_theme(track_id: String) -> void:
 	if sky_material_ref == null:
@@ -270,6 +306,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 		return
 	selected_track = track_id
 	selected_vehicle_id = vehicle_id
+	if weather != null:
+		weather.configure(abs(hash(selected_track)) + 6421, WeatherSystem.WeatherState.CLEAR)
 	_apply_track_theme(selected_track)
 	if menu != null:
 		menu.queue_free()
@@ -291,6 +329,8 @@ func _on_start_requested(track_id: String, vehicle_id: String) -> void:
 	environment.build(track_data.points, selected_track)
 	_create_start_grid_support(track_data.points[0], (track_data.points[1] - track_data.points[0]).normalized())
 	_spawn_cars()
+	if weather != null:
+		weather.bind_follow_target(player)
 	if reflection_probe != null:
 		reflection_probe.reparent(player, false)
 		reflection_probe.position = Vector3(0, 1.15, 0)
@@ -449,52 +489,69 @@ func _build_finish_gate() -> void:
 	gate_light.light_color = Color(0.12, 0.65, 0.95)
 	finish_gate.add_child(gate_light)
 
+func _physics_process(delta: float) -> void:
+	if weather != null:
+		var wind := weather.get_wind_velocity()
+		if player != null:
+			player.set_weather_conditions(weather.wetness, wind)
+		for rival in rivals:
+			rival.set_weather_conditions(weather.wetness, wind)
+
+	# Lap timing and progress are advanced on the fixed physics clock.
+	if not race_started or player == null or paused_by_user:
+		return
+	if not race_finished:
+		race_time += delta
+	elapsed += delta
+	_update_progress()
+	if controls != null:
+		controls.update_race(player.get_speed_kmh(), player.get_rpm(), player.get_gear(), race_progress, current_lap, TOTAL_LAPS, race_time, is_night, camera_cockpit, player.is_drifting(), race_finished)
+
 func _process(delta: float) -> void:
 	if showroom_car != null and not race_started:
 		showroom_car.rotate_y(delta * 0.18)
 	if Input.is_action_just_pressed("pause_game") and race_started and not race_finished:
 		_toggle_pause()
-	if not race_started or player == null:
+	if not race_started or player == null or paused_by_user:
 		return
-	if paused_by_user:
-		return
-	if not race_finished:
-		race_time += delta
-	elapsed += delta
 	var phase := fposmod(elapsed / day_cycle_seconds, 1.0)
 	var night_amount := 1.0 if selected_track == "neon" else clampf((sin(phase * TAU - PI * 0.5) + 0.15) / 1.15, 0.0, 1.0)
 	is_night = selected_track == "neon" or night_amount > 0.63
 	_update_day_night(phase, night_amount)
 	_update_camera(delta)
-	_update_progress()
-	if controls != null:
-		controls.update_race(player.get_speed_kmh(), player.get_rpm(), player.get_gear(), race_progress, current_lap, TOTAL_LAPS, race_time, is_night, camera_cockpit, player.is_drifting(), race_finished)
 	_update_dynamic_resolution(delta)
-	if player.global_position.y < -35.0:
-		_respawn_player()
 
 func _update_day_night(phase: float, night_amount: float) -> void:
 	var angle := phase * TAU
 	sun.rotation = Vector3(-0.12 - sin(angle) * 0.95, -0.65 + cos(angle) * 0.7, 0.0)
-	sun.light_energy = lerpf(1.45, 0.045, night_amount)
+	var cloud_attenuation := 1.0 - (weather.cloudiness * 0.42 if weather != null else 0.0)
+	sun.light_energy = lerpf(1.45, 0.045, night_amount) * cloud_attenuation
 	sun.light_color = Color(1.0, 0.82, 0.65).lerp(Color(0.25, 0.36, 0.62), night_amount)
-	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount)
+	world_environment.environment.ambient_light_energy = lerpf(0.72, 0.22, night_amount) * lerpf(1.0, 0.72, weather.cloudiness if weather != null else 0.0)
 	world_environment.environment.background_energy_multiplier = lerpf(1.0, 0.42, night_amount)
+	var sky_center := player.global_position if player != null else Vector3.ZERO
+	var sun_direction := -sun.global_transform.basis.z.normalized()
+	sun_disc.global_position = sky_center + sun_direction * 520.0
+	sun_disc.visible = sun_direction.y > -0.08
+	moon_disc.global_position = sky_center - sun_direction * 500.0
+	moon_disc.visible = night_amount > 0.35
 	if player != null:
 		player.set_night_mode(is_night)
 	for lamp in track_lamps:
 		lamp.visible = is_night
 
 func _update_camera(delta: float) -> void:
+	# Render against the interpolated physics transform to avoid camera jitter.
+	var interpolated: Transform3D = player.get_global_transform_interpolated()
 	var desired: Vector3
 	var target: Vector3
 	if camera_cockpit:
-		desired = player.global_position + player.global_transform.basis * Vector3(0, 0.96, -0.28)
-		target = desired + -player.global_transform.basis.z * 40.0
+		desired = interpolated.origin + interpolated.basis * Vector3(0, 0.96, -0.28)
+		target = desired + -interpolated.basis.z * 40.0
 		camera.fov = 86.0
 	else:
-		desired = player.global_position + player.global_transform.basis * Vector3(0, 4.1, 10.6)
-		target = player.global_position + Vector3(0, 0.72, 0)
+		desired = interpolated.origin + interpolated.basis * Vector3(0, 4.1, 10.6)
+		target = interpolated.origin + Vector3(0, 0.72, 0)
 		camera.fov = lerpf(camera.fov, 72.0 + player.get_speed_kmh() * 0.018, delta * 2.0)
 	camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-delta * (11.0 if not camera_cockpit else 18.0)))
 	camera.look_at(target, Vector3.UP)
