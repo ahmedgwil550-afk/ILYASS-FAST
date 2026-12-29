@@ -167,9 +167,9 @@ func _build_water() -> void:
 	water_area.set_meta("water_surface", true)
 	var water_volume := CollisionShape3D.new()
 	var water_shape := BoxShape3D.new()
-	water_shape.size = Vector3(500.0, 1.5, 560.0)
+	water_shape.size = Vector3(500.0, 2.2, 560.0)
 	water_volume.shape = water_shape
-	water_volume.position = Vector3(630.0, -1.15, 0.0)
+	water_volume.position = Vector3(630.0, -0.75, 0.0)
 	water_area.add_child(water_volume)
 	add_child(water_area)
 
