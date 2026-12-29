@@ -3,6 +3,7 @@ extends SceneTree
 const PlayerCar = preload("res://scripts/player_car.gd")
 const CircuitBuilder = preload("res://scripts/circuit_builder.gd")
 const TrackEnvironment = preload("res://scripts/track_environment.gd")
+const WeatherSystem = preload("res://scripts/weather_system.gd")
 
 func _initialize() -> void:
 	call_deferred("_run_full_physics_suite")
@@ -116,6 +117,50 @@ func _run_full_physics_suite() -> void:
 			push_error("VEHICLE_RUNTIME_TEST: %s manual gearbox failed to shift" % vehicle_id)
 			quit(1)
 			return
+
+		if vehicle_id == "mercedes":
+			# Rain accumulation must reach the tires and the asphalt appearance.
+			game.weather.set_state(WeatherSystem.WeatherState.RAIN)
+			for frame in range(120):
+				await physics_frame
+			if game.weather.wetness < 0.01 or player.weather_wetness < 0.01:
+				push_error("WEATHER_PHYSICS_TEST: rain did not transfer wetness to the car")
+				quit(1)
+				return
+			var road_node := game.track_data.get("road") as MeshInstance3D
+			var road_material := road_node.mesh.surface_get_material(0) as StandardMaterial3D if road_node != null else null
+			if road_material == null or road_material.roughness >= 0.9:
+				push_error("WEATHER_PHYSICS_TEST: rain did not create a wet asphalt finish")
+				quit(1)
+				return
+
+			# Place an actual monitorable water volume around the wheel sensor.
+			var water_area := Area3D.new()
+			water_area.name = "Runtime_Water_Immersion_Test"
+			water_area.collision_layer = 2
+			water_area.collision_mask = 0
+			water_area.monitoring = false
+			water_area.monitorable = true
+			water_area.set_meta("water_surface", true)
+			var water_surface := player.global_position.y + 0.5
+			water_area.set_meta("water_surface_y", water_surface)
+			water_area.set_meta("water_origin", Vector3(player.global_position.x, water_surface, player.global_position.z))
+			var water_collision := CollisionShape3D.new()
+			var water_box := BoxShape3D.new()
+			water_box.size = Vector3(30.0, 3.0, 30.0)
+			water_collision.shape = water_box
+			water_area.add_child(water_collision)
+			game.add_child(water_area)
+			water_area.global_position = player.global_position
+			player.linear_velocity = Vector3.ZERO
+			player.angular_velocity = Vector3.ZERO
+			for frame in range(4):
+				await physics_frame
+			if player.water_submerged_fraction < 0.15:
+				push_error("WATER_PHYSICS_TEST: wheel immersion sensor failed to detect the water volume")
+				quit(1)
+				return
+			water_area.queue_free()
 
 		print("VEHICLE_RUNTIME_TEST: PASS car=%s height=%.3f grounded=%d load=%.1f accel=%.2f brake=%.2f gear=%d" % [
 			vehicle_id, height_above_track, grounded_wheels, total_load, driven_speed, braked_speed, player.get_gear()
