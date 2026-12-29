@@ -220,3 +220,33 @@ test('mobile race controls remain translucent and compact', () => {
   assert.ok(controls.includes('Vector2(54, 44)'));
   assert.ok(controls.includes('Vector2(46, 40)'));
 });
+
+
+test('vehicle physics reads physical surface grip and responds to coastal water', () => {
+  const car = read('godot/scripts/player_car.gd');
+  const circuit = read('godot/scripts/circuit_builder.gd');
+  const environment = read('godot/scripts/track_environment.gd');
+  assert.ok(car.includes('surface_object.get_meta("surface_grip")'));
+  assert.ok(car.includes('Water_Immersion_Sensor'));
+  assert.ok(car.includes('water_sensor.get_overlapping_areas()'));
+  assert.ok(car.includes('apply_central_force(-linear_velocity * 2.8)'));
+  assert.ok(circuit.includes('Road_Collision'));
+  assert.ok(circuit.includes('asphalt_physics.friction = 1.25'));
+  assert.ok(environment.includes('Terrain_Height_Collision'));
+  assert.ok(environment.includes('terrain_physics.friction'));
+  assert.ok(environment.includes('Coastal_Water_Physics_Area'));
+});
+
+test('world environment objects have physical collision and a visible sun/moon cycle', () => {
+  const environment = read('godot/scripts/track_environment.gd');
+  const race = read('godot/scripts/race_game.gd');
+  assert.ok(environment.includes('Neon_Building_Collisions'));
+  assert.ok(environment.includes('Mountain_Collision_%02d'));
+  assert.ok(environment.includes('Palm_Trunk_Collisions'));
+  assert.ok(environment.includes('Pine_Trunk_Collisions'));
+  assert.ok(environment.includes('Desert_Rock_Collisions'));
+  assert.ok(race.includes('Visible_Sun_Disc'));
+  assert.ok(race.includes('Visible_Moon_Disc'));
+  assert.ok(race.includes('sun_disc.global_position'));
+  assert.ok(race.includes('moon_disc.global_position'));
+});
