@@ -169,7 +169,7 @@ test('IPA builder has valid shell structure, checks ETC2 ASTC, and outputs both 
 
   assert.ok(project.includes('textures/vram_compression/import_etc2_astc=true'));
   assert.ok(build.includes("grep -Fqx 'textures/vram_compression/import_etc2_astc=true'"));
-  assert.ok(build.includes('xcodebuild -list -json'));
+  assert.ok(build.includes('xcodebuild -list -project'));
   assert.ok(!build.includes("awk '/Schemes:/"));
   assert.ok(build.includes('ILYASS-FAST.ipa'));
   assert.ok(build.includes('ILYASS-FAST-Godot-iOS.zip'));
@@ -186,5 +186,8 @@ test('iOS export produces an unsigned Xcode project before packaging the IPA', (
   assert.ok(build.includes('CODE_SIGNING_ALLOWED=NO'));
   assert.ok(build.includes('CODE_SIGNING_REQUIRED=NO'));
   assert.ok(build.includes('CODE_SIGN_IDENTITY=""'));
-  assert.ok(build.includes('unzip -tq dist/ILYASS-FAST-ios.zip'), 'exported Xcode project archive is validated before use');
+  assert.ok(build.includes('IOS_PROJECT_OUTPUT="$ROOT/dist/ios-export/$IOS_PROJECT_NAME"'), 'Godot project-only export targets a directory');
+  assert.ok(build.includes("find \"$ROOT/dist/ios-export\" -maxdepth 4 -type d -name '*.xcodeproj'"), 'Xcode project is discovered as a directory');
+  assert.ok(!build.includes('unzip -tq dist/ILYASS-FAST-ios.zip'), 'the Xcode project directory is not mistaken for a ZIP archive');
+  assert.ok(build.includes('trap on_error ERR'), 'failed build commands expose the exact failing line');
 });
