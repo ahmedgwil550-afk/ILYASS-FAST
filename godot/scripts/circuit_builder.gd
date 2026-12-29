@@ -44,6 +44,11 @@ func build(parent: Node3D, track_id: String = "coast") -> Dictionary:
 	parent.add_child(road_node)
 	var road_body := StaticBody3D.new()
 	road_body.name = "Road_Collision"
+	road_body.set_meta("surface_grip", 1.28)
+	var asphalt_physics := PhysicsMaterial.new()
+	asphalt_physics.friction = 1.25
+	asphalt_physics.bounce = 0.0
+	road_body.physics_material_override = asphalt_physics
 	var road_shape := ConcavePolygonShape3D.new()
 	road_shape.set_faces(road.get_faces())
 	var road_collision := CollisionShape3D.new()
@@ -211,6 +216,11 @@ func _add_barrier_mesh(parent: Node3D, points: Array[Vector3]) -> void:
 	parent.add_child(rails)
 	var body := StaticBody3D.new()
 	body.name = "Trackside_Barrier_Collision"
+	body.set_meta("surface_grip", 0.62)
+	var barrier_physics := PhysicsMaterial.new()
+	barrier_physics.friction = 0.82
+	barrier_physics.bounce = 0.08
+	body.physics_material_override = barrier_physics
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(rail_mesh.get_faces())
