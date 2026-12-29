@@ -1,18 +1,28 @@
 extends RigidBody3D
 
 const VehicleMaterials = preload("res://scripts/vehicle_materials.gd")
+const TireModel = preload("res://scripts/vehicle_tire_model.gd")
+const PowertrainModel = preload("res://scripts/vehicle_powertrain.gd")
+const Aerodynamics = preload("res://scripts/vehicle_aerodynamics.gd")
+const SurfaceDatabase = preload("res://scripts/vehicle_surface_database.gd")
 
-const MAX_ENGINE_FORCE := 7200.0
-const MAX_BRAKE_FORCE := 9800.0
 const WHEEL_RADIUS := 0.51
-const REST_LENGTH := 0.22
-const SPRING_RATE := 30000.0
-const DAMPING_RATE := 3600.0
-const LATERAL_STIFFNESS := 1850.0
-const MAX_TIRE_GRIP := 1.78
-const MAX_SPEED_MPS := 78.0
-const GEAR_RATIOS := [3.18, 2.12, 1.58, 1.27, 1.04, 0.86]
-const FINAL_DRIVE := 3.55
+const REST_LENGTH := 0.28
+const SUSPENSION_TRAVEL := 0.32
+const SPRING_RATE := 36000.0
+const DAMPING_RATE := 4600.0
+const FRONT_ANTI_ROLL_RATE := 9200.0
+const REAR_ANTI_ROLL_RATE := 7600.0
+const WHEEL_INERTIA := 1.42
+const FRONT_BRAKE_TORQUE := 2350.0
+const REAR_BRAKE_TORQUE := 1660.0
+const HANDBRAKE_TORQUE := 3100.0
+const FRONT_STEER_MAX := 0.56
+const WHEELBASE := 2.86
+const TRACK_WIDTH := 1.68
+const MAX_SPEED_MPS := 88.0
+const AIR_DRAG_EXTRA := 0.0
+const WATER_SURFACE_LAYER := 2
 
 var is_ai := false
 var track_points: Array[Vector3] = []
@@ -25,9 +35,20 @@ var clutch_input := false
 var handbrake_input := false
 var nitro_active := false
 var drift_active := false
-var gear := 1
-var manual_shift_timer := 0.0
-var engine_rpm := 1200.0
+var powertrain = PowertrainModel.new()
+var engine_rpm := 950.0
+var axle_drive_torque := 0.0
+var wheel_angular_speeds: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var wheel_compressions: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var wheel_normal_loads: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var wheel_contacts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var wheel_surface_grip: Array[float] = [1.0, 1.0, 1.0, 1.0]
+var abs_active := false
+var traction_control_active := false
+var weather_wetness := 0.0
+var wind_velocity := Vector3.ZERO
+var water_surface_y := 0.35
+var water_submerged_fraction := 0.0
 var wheel_rays: Array[RayCast3D] = []
 var wheel_pivots: Array[Node3D] = []
 var headlights: Array[SpotLight3D] = []
@@ -258,17 +279,14 @@ func get_rpm() -> int:
 	return int(engine_rpm)
 
 func get_gear() -> int:
-	return gear
+	return powertrain.gear
 
 func shift_gear(direction: int) -> void:
-	if direction == 0:
-		return
-	var next_gear := clampi(gear + signi(direction), 1, GEAR_RATIOS.size())
-	if next_gear == gear:
-		return
-	gear = next_gear
-	manual_shift_timer = 1.15
-	engine_rpm = clampf(engine_rpm, 1200.0, 7600.0)
+	powertrain.shift_gear(direction)
+
+func set_weather_conditions(wetness: float, wind: Vector3 = Vector3.ZERO) -> void:
+	weather_wetness = clampf(wetness, 0.0, 1.0)
+	wind_velocity = wind
 
 
 func is_drifting() -> bool:
@@ -318,107 +336,176 @@ func _update_ai_inputs() -> void:
 	nitro_active = get_speed_kmh() < 240.0 and throttle_input > 0.8
 
 func _update_powertrain(delta: float) -> void:
-	var speed := linear_velocity.length()
-	manual_shift_timer = maxf(0.0, manual_shift_timer - delta)
-	var gear_ratio: float = GEAR_RATIOS[gear - 1]
-	if clutch_input:
-		engine_rpm = move_toward(engine_rpm, 1800.0 + throttle_input * 5700.0, 7200.0 * delta)
-	else:
-		var target_rpm := maxf(1050.0, speed * gear_ratio * FINAL_DRIVE * 92.0)
-		if manual_shift_timer <= 0.0:
-			if target_rpm > 7350.0 and gear < GEAR_RATIOS.size():
-				gear += 1
-			elif target_rpm < 3150.0 and gear > 1 and throttle_input < 0.85:
-				gear -= 1
-		gear_ratio = GEAR_RATIOS[gear - 1]
-		engine_rpm = lerpf(engine_rpm, clampf(maxf(1050.0, speed * gear_ratio * FINAL_DRIVE * 92.0), 1050.0, 7600.0), delta * 6.5)
-
-func _apply_wheel_forces(_delta: float) -> void:
-	var speed := linear_velocity.length()
-	var speed_factor := clampf(speed / 54.0, 0.0, 1.0)
-	var steering_angle := steering_input * lerpf(0.49, 0.15, speed_factor)
-	var drift_condition := speed > 7.5 and absf(steering_input) > 0.19 and (handbrake_input or clutch_input or brake_input > 0.58)
-	drift_active = drift_condition
-	var torque_curve := 1.0 - pow(clampf((engine_rpm - 5600.0) / 2200.0, 0.0, 1.0), 1.55) * 0.34
-	var drive_force := MAX_ENGINE_FORCE * throttle_input * torque_curve
-	if clutch_input:
-		drive_force = 0.0
+	var rear_average_rpm := ((wheel_angular_speeds[2] + wheel_angular_speeds[3]) * 0.5) * 60.0 / TAU
+	var result: Dictionary = powertrain.simulate(delta, rear_average_rpm, throttle_input, clutch_input)
+	engine_rpm = float(result["engine_rpm"])
+	axle_drive_torque = float(result["axle_torque"])
 	if nitro_active:
-		drive_force *= 1.5
-	var speed_limiter := clampf(1.0 - maxf(0.0, speed - MAX_SPEED_MPS * 0.82) / (MAX_SPEED_MPS * 0.18), 0.06, 1.0)
-	drive_force *= speed_limiter
+		axle_drive_torque *= 1.32
+
+func _apply_wheel_forces(delta: float) -> void:
+	var speed := linear_velocity.length()
+	var speed_factor := clampf(speed / 62.0, 0.0, 1.0)
+	var steering_angle := steering_input * lerpf(FRONT_STEER_MAX, 0.17, speed_factor)
+	var drift_condition := speed > 8.0 and absf(steering_input) > 0.2 and (handbrake_input or brake_input > 0.62)
+	drift_active = drift_condition
+	abs_active = false
+	traction_control_active = false
+
+	var compression_sum := 0.0
+	var grounded_count := 0
+	var rear_left_torque := axle_drive_torque * 0.5
+	var rear_right_torque := axle_drive_torque * 0.5
+	# Limited-slip differential: bias torque away from the faster-spinning rear wheel.
+	var rear_delta := wheel_angular_speeds[2] - wheel_angular_speeds[3]
+	var diff_bias := clampf(0.5 - rear_delta * 0.018, 0.36, 0.64)
+	rear_left_torque = axle_drive_torque * diff_bias
+	rear_right_torque = axle_drive_torque * (1.0 - diff_bias)
 
 	for i in range(wheel_rays.size()):
 		var ray := wheel_rays[i]
 		ray.force_raycast_update()
 		if not ray.is_colliding():
+			wheel_compressions[i] = 0.0
+			wheel_normal_loads[i] = 0.0
 			continue
+
 		var contact := ray.get_collision_point()
 		var normal := ray.get_collision_normal().normalized()
-		var distance := ray.global_position.distance_to(contact)
-		var suspension_length := distance - WHEEL_RADIUS
-		var compression := clampf(REST_LENGTH - suspension_length, 0.0, 0.28)
 		var offset: Vector3 = contact - global_position
 		var contact_velocity := linear_velocity + angular_velocity.cross(offset)
-		var suspension_speed := contact_velocity.dot(normal)
-		var normal_force := clampf(SPRING_RATE * compression - DAMPING_RATE * suspension_speed, 0.0, 22000.0)
-		if normal_force <= 0.0:
+		var suspension_length := ray.global_position.distance_to(contact) - WHEEL_RADIUS
+		var compression := clampf(REST_LENGTH - suspension_length, 0.0, SUSPENSION_TRAVEL)
+		var compression_speed := contact_velocity.dot(normal)
+		var spring_force := SPRING_RATE * compression
+		var damper_force := DAMPING_RATE * compression_speed
+		var bump_stop := 0.0
+		if compression > REST_LENGTH * 0.88:
+			bump_stop = pow((compression - REST_LENGTH * 0.88) * 18.0, 2.0) * 4200.0
+		var normal_load := clampf(spring_force - damper_force + bump_stop, 0.0, 28000.0)
+		wheel_compressions[i] = compression
+		wheel_normal_loads[i] = normal_load
+		wheel_contacts[i] = contact
+		compression_sum += compression
+		grounded_count += 1
+		if normal_load <= 40.0:
 			continue
-		apply_force(normal * normal_force, offset)
+		apply_force(normal * normal_load, offset)
 
 		var is_front := i < 2
+		var wheel_steer := 0.0
+		if is_front and absf(steering_angle) > 0.001:
+			var turn_radius := WHEELBASE / maxf(absf(tan(steering_angle)), 0.001)
+			var inner_angle := atan(WHEELBASE / maxf(turn_radius - TRACK_WIDTH * 0.5, 0.25))
+			var outer_angle := atan(WHEELBASE / (turn_radius + TRACK_WIDTH * 0.5))
+			wheel_steer = signf(steering_angle) * (inner_angle if ((steering_angle > 0.0 and i == 1) or (steering_angle < 0.0 and i == 0)) else outer_angle)
+
 		var wheel_forward := -global_transform.basis.z
 		var wheel_right := global_transform.basis.x
 		if is_front:
-			wheel_forward = wheel_forward.rotated(Vector3.UP, -steering_angle)
-			wheel_right = wheel_right.rotated(Vector3.UP, -steering_angle)
+			wheel_forward = wheel_forward.rotated(Vector3.UP, -wheel_steer)
+			wheel_right = wheel_right.rotated(Vector3.UP, -wheel_steer)
 		wheel_forward = (wheel_forward - normal * wheel_forward.dot(normal)).normalized()
 		wheel_right = (wheel_right - normal * wheel_right.dot(normal)).normalized()
-		var lateral_speed := contact_velocity.dot(wheel_right)
 		var longitudinal_speed := contact_velocity.dot(wheel_forward)
-		var lateral_force := -lateral_speed * LATERAL_STIFFNESS
-		var longitudinal_force := drive_force * 0.5 if not is_front else 0.0
-		var brake_level := brake_input
-		if not is_front and handbrake_input:
-			brake_level = maxf(brake_level, 0.96)
-		if absf(longitudinal_speed) > 0.35:
-			longitudinal_force -= signf(longitudinal_speed) * brake_level * MAX_BRAKE_FORCE * 0.25
-		var surface_grip := 1.0
-		var surface_object := ray.get_collider()
-		if surface_object is Node and surface_object.has_meta("surface_grip"):
-			surface_grip = float(surface_object.get_meta("surface_grip"))
-		var grip := MAX_TIRE_GRIP * surface_grip
-		if not is_front and drift_condition:
-			grip = 0.72 if handbrake_input else 0.92
-		var max_tire_force := normal_force * grip
-		var tire_force_length := Vector2(lateral_force, longitudinal_force).length()
-		if tire_force_length > max_tire_force and tire_force_length > 0.001:
-			var force_scale := max_tire_force / tire_force_length
-			lateral_force *= force_scale
-			longitudinal_force *= force_scale
-		apply_force(wheel_right * lateral_force + wheel_forward * longitudinal_force, offset)
+		var lateral_speed := contact_velocity.dot(wheel_right)
 
-	water_drag_active = false
+		var surface: Dictionary = SurfaceDatabase.resolve(ray.get_collider(), weather_wetness)
+		var surface_mu := float(surface["mu"])
+		var wetness := float(surface["wetness"])
+		# Water film can cause hydroplaning at speed; the effect scales with
+		# water depth and speed instead of using an arbitrary world-coordinate rule.
+		if water_submerged_fraction > 0.0:
+			var hydroplane := clampf((speed - 12.0) / 24.0, 0.0, 0.72)
+			surface_mu *= 1.0 - hydroplane * water_submerged_fraction
+		if is_front:
+			wheel_surface_grip[i] = surface_mu
+		else:
+			wheel_surface_grip[i] = surface_mu
+
+		var slip_ratio := TireModel.slip_ratio(wheel_angular_speeds[i], WHEEL_RADIUS, longitudinal_speed)
+		var slip_angle := atan2(-lateral_speed, maxf(absf(longitudinal_speed), 1.8))
+		var drive_torque := 0.0
+		if i == 2:
+			drive_torque = rear_left_torque
+		elif i == 3:
+			drive_torque = rear_right_torque
+
+		var brake_torque := FRONT_BRAKE_TORQUE * brake_input if is_front else REAR_BRAKE_TORQUE * brake_input
+		if not is_front and handbrake_input:
+			brake_torque = maxf(brake_torque, HANDBRAKE_TORQUE)
+		var braking_slip := slip_ratio < -0.17 and brake_torque > 0.0
+		var abs_factor := 1.0
+		if braking_slip:
+			abs_factor = 0.34
+			abs_active = true
+		brake_torque *= abs_factor
+
+		var traction_factor := 1.0
+		if not is_front and slip_ratio > 0.20:
+			traction_factor = clampf(1.0 - (slip_ratio - 0.20) * 2.1, 0.16, 1.0)
+			traction_control_active = true
+		drive_torque *= traction_factor
+
+		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, wetness)
+		var longitudinal_force := float(tyre["longitudinal"])
+		var lateral_force := float(tyre["lateral"])
+		var rolling_force := float(surface["rolling"]) * normal_load
+		if absf(longitudinal_speed) > 0.2:
+			longitudinal_force -= signf(longitudinal_speed) * rolling_force
+
+		apply_force(wheel_forward * longitudinal_force + wheel_right * lateral_force, offset)
+
+		# Wheel rotational inertia couples drivetrain torque, braking torque,
+		# and road force. This is what makes wheelspin and lockup emerge naturally.
+		var brake_sign := signf(wheel_angular_speeds[i])
+		if absf(wheel_angular_speeds[i]) < 0.8 and brake_torque > 0.0:
+			brake_sign = signf(longitudinal_speed)
+		var net_wheel_torque := drive_torque - brake_sign * brake_torque - longitudinal_force * WHEEL_RADIUS
+		wheel_angular_speeds[i] += (net_wheel_torque / WHEEL_INERTIA) * delta
+		if brake_torque > 0.0 and absf(wheel_angular_speeds[i]) < 0.4 and absf(longitudinal_speed) < 0.6:
+			wheel_angular_speeds[i] = 0.0
+
+	# Anti-roll bars transfer load between left/right suspension units on each axle.
+	_apply_anti_roll_bar(0, 1, FRONT_ANTI_ROLL_RATE)
+	_apply_anti_roll_bar(2, 3, REAR_ANTI_ROLL_RATE)
+
+	# Water immersion: progressive buoyancy and hydrodynamic drag, not a fixed
+	# upward impulse. The centre of buoyancy is below the centre of mass.
+	water_submerged_fraction = 0.0
 	for area in water_sensor.get_overlapping_areas():
 		if area.has_meta("water_surface"):
-			water_drag_active = true
-			break
-	if water_drag_active:
-		apply_central_force(Vector3.UP * mass * 7.2)
-		apply_central_force(-linear_velocity * 2.8)
-		throttle_input *= 0.38
-		brake_input = maxf(brake_input, 0.18)
-	if nitro_active:
-		apply_central_force(-global_transform.basis.z * 720.0)
-	apply_central_force(Vector3.DOWN * speed * speed * 0.36)
-	apply_central_force(-linear_velocity * speed * 0.25)
+			var surface_y := float(area.get_meta("water_surface_y")) if area.has_meta("water_surface_y") else water_surface_y
+			var bottom_y := global_position.y - 0.55
+			water_submerged_fraction = maxf(water_submerged_fraction, clampf((surface_y - bottom_y) / 1.15, 0.0, 1.0))
+	if water_submerged_fraction > 0.0:
+		var buoyancy := mass * 9.8 * water_submerged_fraction * 1.04
+		apply_force(Vector3.UP * buoyancy, Vector3(0.0, -0.32, 0.0))
+		var water_drag := 1.8 + water_submerged_fraction * 5.2
+		apply_central_force(-linear_velocity * water_drag)
+		throttle_input *= 1.0 - water_submerged_fraction * 0.72
+		brake_input = maxf(brake_input, water_submerged_fraction * 0.3)
+
+	# Aerodynamic drag, downforce and lateral aerodynamic stability use
+	# velocity relative to the moving air mass.
+	Aerodynamics.apply_to(self, linear_velocity - wind_velocity, -global_transform.basis.z)
 	last_speed = speed
+
+func _apply_anti_roll_bar(left_index: int, right_index: int, stiffness: float) -> void:
+	if wheel_normal_loads[left_index] <= 40.0 or wheel_normal_loads[right_index] <= 40.0:
+		return
+	var difference := wheel_compressions[left_index] - wheel_compressions[right_index]
+	var force := difference * stiffness
+	var left_offset: Vector3 = wheel_contacts[left_index] - global_position
+	var right_offset: Vector3 = wheel_contacts[right_index] - global_position
+	apply_force(Vector3.UP * force, left_offset)
+	apply_force(Vector3.DOWN * force, right_offset)
 
 func _update_visual_wheels(delta: float) -> void:
 	wheel_spin += last_speed * delta / WHEEL_RADIUS
 	for i in range(wheel_pivots.size()):
 		var pivot := wheel_pivots[i]
-		pivot.rotation.z = wheel_spin
+		pivot.rotation.z = wheel_angular_speeds[i] * delta
 		if i < 2:
 			pivot.rotation.y = -steering_input * 0.34
 
@@ -433,5 +520,5 @@ func _update_effects() -> void:
 		nearest_track_distance = minf(nearest_track_distance, global_position.distance_to(track_point))
 	var offroad := nearest_track_distance > 10.5
 	dust_particles.emitting = last_speed > 8.0 and (drift_active or offroad) and track_theme == "desert"
-	spray_particles.emitting = last_speed > 5.0 and water_drag_active
+	spray_particles.emitting = last_speed > 5.0 and water_submerged_fraction > 0.04
 	skid_particles.emitting = last_speed > 13.0 and drift_active and not spray_particles.emitting
