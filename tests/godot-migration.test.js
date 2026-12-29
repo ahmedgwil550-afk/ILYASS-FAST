@@ -355,3 +355,19 @@ test('runtime integration covers rain transfer, wet asphalt rendering and water 
   assert.ok(runtime.includes('Runtime_Water_Immersion_Test'));
   assert.ok(runtime.includes('player.water_submerged_fraction < 0.15'));
 });
+
+
+test('missing FBX PBR maps receive cached detail fallbacks without replacing source maps', () => {
+  const materials = read('godot/scripts/vehicle_materials.gd');
+  const validator = read('godot/scripts/validate_vehicle_imports.gd');
+  assert.ok(materials.includes('static var _procedural_detail_cache'));
+  assert.ok(materials.includes('static func _make_procedural_detail_maps(kind: String)'));
+  assert.ok(materials.includes('if material.albedo_texture == null and kind != "metal"'));
+  assert.ok(materials.includes('if material.normal_texture == null'));
+  assert.ok(materials.includes('if material.roughness_texture == null'));
+  assert.ok(materials.includes('"Generated PBR " + kind + " normal"'));
+  assert.ok(materials.includes('"iron" in label'));
+  assert.ok(materials.includes('"internal" in label'));
+  assert.ok(validator.includes('procedural_pbr_map_count == 0'));
+  assert.ok(validator.includes('Vehicle PBR fallback maps applied'));
+});
