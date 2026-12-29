@@ -66,6 +66,7 @@ var ai_progress := 0
 var ai_tick := 0.0
 var last_speed := 0.0
 var wheel_spin := 0.0
+var wheel_rotation_angles: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
 func configure(points: Array[Vector3], ai_mode: bool = false, theme: String = "coast", model_path: String = "res://assets/vehicles/mercedes_benz_amg_gt3_red_bull.glb") -> void:
 	track_points = points
@@ -562,12 +563,13 @@ func _apply_anti_roll_bar(left_index: int, right_index: int, stiffness: float) -
 	apply_force(Vector3.DOWN * force, right_offset)
 
 func _update_visual_wheels(delta: float) -> void:
-	wheel_spin += last_speed * delta / wheel_radius
+	for i in range(wheel_rotation_angles.size()):
+		wheel_rotation_angles[i] = wrapf(wheel_rotation_angles[i] + wheel_angular_speeds[i] * delta, -TAU * 1000.0, TAU * 1000.0)
 	for i in range(wheel_pivots.size()):
 		var pivot := wheel_pivots[i]
-		pivot.rotation.z = wheel_angular_speeds[i] * delta
+		pivot.rotation.z = wheel_rotation_angles[i]
 		if i < 2:
-			pivot.rotation.y = -steering_input * 0.34
+			pivot.rotation.y = -steering_input * lerpf(front_steer_max, 0.17, clampf(last_speed / 62.0, 0.0, 1.0))
 
 func _update_effects() -> void:
 	if is_ai:
