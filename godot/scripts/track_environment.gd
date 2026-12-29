@@ -174,6 +174,7 @@ func _build_water() -> void:
 	water_area.monitorable = true
 	water_area.set_meta("water_surface", true)
 	water_area.set_meta("water_surface_y", -0.50)
+	water_area.set_meta("water_origin", Vector3(630.0, -0.50, 0.0))
 	SurfaceDatabase.apply_surface_metadata(water_area, "water")
 	var water_volume := CollisionShape3D.new()
 	var water_shape := BoxShape3D.new()
