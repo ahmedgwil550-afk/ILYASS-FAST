@@ -206,7 +206,6 @@ func _setup_fbx_visual_wheel_pivots(visual: Node3D) -> void:
 	)
 	if groups.size() > 4:
 		groups.resize(4)
-	for group_index in range(groups.size()):
 	for i in range(groups.size()):
 		var group: Dictionary = groups[i]
 		var pivot := Node3D.new()
