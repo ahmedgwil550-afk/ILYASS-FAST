@@ -485,7 +485,9 @@ func _apply_wheel_forces(delta: float) -> void:
 		drive_torque *= traction_factor
 
 		var effective_wetness := wetness * surface_sensitivity
-		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, effective_wetness)
+		var body_up := global_transform.basis.y.normalized()
+		var camber_angle := atan2(wheel_right.dot(normal), maxf(body_up.dot(normal), 0.1))
+		var tyre: Dictionary = TireModel.evaluate(normal_load, slip_ratio, slip_angle, surface_mu, effective_wetness, camber_angle)
 		var longitudinal_force := float(tyre["longitudinal"])
 		var lateral_force := float(tyre["lateral"])
 		var rolling_force := float(surface["rolling"]) * normal_load
