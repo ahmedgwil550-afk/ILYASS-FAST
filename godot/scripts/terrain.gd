@@ -5,6 +5,7 @@ extends Node3D
 
 const Textures := preload("res://scripts/textures.gd")
 const CityGrid := preload("res://scripts/city/city_grid.gd")
+const Guard := preload("res://scripts/terrain_guard.gd")
 const SIZE := 512
 const SPACING := 4.0
 const ORIGIN := -1024.0
@@ -35,6 +36,7 @@ var _control := PackedInt32Array()
 var _color := PackedByteArray()
 var _road_y := PackedFloat32Array()
 var _flags := PackedByteArray()
+var _frames_shown := 0
 
 func build(track_ref, definition: Dictionary) -> void:
 	track = track_ref
@@ -45,10 +47,27 @@ func build(track_ref, definition: Dictionary) -> void:
 	var control := _control
 	var color := _color
 	_collision()
-	if use_terrain3d and ClassDB.class_exists("Terrain3D"):
+	set_process(false)
+	if use_terrain3d and ClassDB.class_exists("Terrain3D") and Guard.allow():
 		_build_terrain3d(control, color)
+		print("ground: Terrain3D")
+		set_process(true)
 	else:
 		_build_fallback(control, color)
+		print("ground: plain meshes")
+
+func _process(_delta: float) -> void:
+	_frames_shown += 1
+	if _frames_shown >= 90:
+		Guard.survived()
+		set_process(false)
+
+func _exit_tree() -> void:
+	Guard.forget()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Guard.forget()
 
 func set_camera(camera: Camera3D) -> void:
 	if terrain and terrain.has_method("set_camera"):

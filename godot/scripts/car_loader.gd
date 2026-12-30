@@ -5,6 +5,9 @@ extends RefCounted
 const LENGTH := 4.6
 const GROUND := -0.45
 const CAR_LAYER := 2
+## two brake lamps, two reverse lamps, two headlamps: x, y and which side
+const LAMP_SPOTS := [Vector3(-0.66, 0.24, 1), Vector3(0.66, 0.24, 1), Vector3(-0.22, 0.02, 1),
+	Vector3(0.22, 0.02, 1), Vector3(-0.68, 0.02, -1), Vector3(0.68, 0.02, -1)]
 
 static var _cache := {}
 static var _smudge: ImageTexture
@@ -41,22 +44,25 @@ static func build(spec: Dictionary, paint: Color, player: bool) -> Dictionary:
 		if not player and mi.get_meta("interior", false):
 			mi.visible = false
 
-	var brake := StandardMaterial3D.new()
-	brake.albedo_color = Color(0.25, 0.0, 0.0)
-	brake.roughness = 0.15
-	brake.emission_enabled = true
-	brake.emission = Color(1.0, 0.02, 0.01)
-	brake.emission_energy_multiplier = 0.9
+	var lamp_z: Array = proto.lamp_z
+	var brake := _own_tail_lamps(root)
+	if brake == null:
+		brake = StandardMaterial3D.new()
+		brake.albedo_color = Color(0.25, 0.0, 0.0)
+		brake.roughness = 0.15
+		brake.emission_enabled = true
+		brake.emission = Color(1.0, 0.02, 0.01)
+		brake.emission_energy_multiplier = 0.9
+		for i in range(2):
+			_lamp(root, Vector3(LAMP_SPOTS[i].x, LAMP_SPOTS[i].y, lamp_z[i] + 0.004), Vector3(0.3, 0.045, 0.03), brake)
 	var half: float = proto.half_length
-	for x in [-0.66, 0.66]:
-		_lamp(root, Vector3(x, 0.24, half - 0.06), Vector3(0.34, 0.07, 0.06), brake)
 
 	var reverse := Node3D.new()
 	reverse.name = "ReverseLamps"
 	root.add_child(reverse)
 	var white := _emissive(Color(0.95, 0.97, 1.0), 6.0)
-	for x in [-0.22, 0.22]:
-		_lamp(reverse, Vector3(x, 0.02, half - 0.04), Vector3(0.14, 0.07, 0.05), white)
+	for i in range(2, 4):
+		_lamp(reverse, Vector3(LAMP_SPOTS[i].x, LAMP_SPOTS[i].y, lamp_z[i] + 0.004), Vector3(0.14, 0.05, 0.03), white)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(0.9, 0.93, 1.0)
 	glow.light_energy = 1.4
@@ -69,25 +75,39 @@ static func build(spec: Dictionary, paint: Color, player: bool) -> Dictionary:
 	var lens := _emissive(Color(1.0, 0.95, 0.82), 9.0)
 	var lens_group := Node3D.new()
 	root.add_child(lens_group)
-	for x in [-0.68, 0.68]:
-		_lamp(lens_group, Vector3(x, 0.02, -half + 0.12), Vector3(0.26, 0.09, 0.06), lens)
+	for i in range(4, 6):
+		_lamp(lens_group, Vector3(LAMP_SPOTS[i].x, LAMP_SPOTS[i].y, lamp_z[i] - 0.004), Vector3(0.24, 0.06, 0.03), lens)
 	headlamps.append(lens_group)
 	var beams: Array = [-0.62, 0.62] if player else [0.0]
 	for x in beams:
 		var beam := SpotLight3D.new()
 		beam.light_color = Color(1.0, 0.93, 0.8)
-		beam.light_energy = 14.0 if player else 7.0
-		beam.spot_range = 75.0 if player else 35.0
-		beam.spot_angle = 30.0
-		beam.spot_attenuation = 0.8
-		beam.light_volumetric_fog_energy = 2.2 if player else 0.0
+		beam.light_energy = 26.0 if player else 10.0
+		beam.spot_range = 85.0 if player else 40.0
+		beam.spot_angle = 33.0
+		beam.spot_attenuation = 0.6
+		beam.light_volumetric_fog_energy = 1.6 if player else 0.0
 		beam.shadow_enabled = player and x < 0.0
-		beam.position = Vector3(x, 0.12, -half - 0.05)
-		beam.rotation.x = -0.055
+		beam.position = Vector3(x, 0.45, -half - 0.05)
+		beam.rotation.x = -0.085
 		beam.distance_fade_enabled = not player
 		beam.distance_fade_begin = 120.0
 		root.add_child(beam)
 		headlamps.append(beam)
+	if player:
+		# a low lamp only grazes the road; this higher one, out of sight above
+		# the roof, lays the light on the asphalt ahead
+		var fill := SpotLight3D.new()
+		fill.light_color = Color(1.0, 0.93, 0.82)
+		fill.light_energy = 11.0
+		fill.spot_range = 48.0
+		fill.spot_angle = 44.0
+		fill.spot_attenuation = 0.55
+		fill.light_volumetric_fog_energy = 0.0
+		fill.position = Vector3(0, 3.4, -1.6)
+		fill.rotation.x = -0.3
+		root.add_child(fill)
+		headlamps.append(fill)
 	for lamp in headlamps:
 		lamp.visible = false
 
@@ -106,6 +126,63 @@ static func build(spec: Dictionary, paint: Color, player: bool) -> Dictionary:
 
 	return {"root": root, "wheel_pivots": pivots, "brake_material": brake,
 		"reverse_lamps": reverse, "headlamps": headlamps}
+
+## a model that already has red lamps uses them as its brake lights
+static func _own_tail_lamps(root: Node3D) -> StandardMaterial3D:
+	var own: StandardMaterial3D = null
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for i in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(i)
+			if not (mat is StandardMaterial3D) or not is_tail_lamp(mat.resource_name):
+				continue
+			if own == null:
+				own = mat.duplicate()
+				own.emission_enabled = true
+				own.emission = Color(1.0, 0.02, 0.01)
+				own.emission_energy_multiplier = 0.9
+			mi.set_surface_override_material(i, own)
+	return own
+
+static func is_tail_lamp(material_name: String) -> bool:
+	var n := material_name.to_lower().replace(" ", "").replace("_", "")
+	for word in ["redlight", "taillight", "taillamp", "brakelight", "rearlight"]:
+		if n.contains(word):
+			return true
+	return false
+
+## Where the bodywork is at each lamp spot, so lamps sit on the skin of every
+## model instead of hanging in the air beside it. z of the spot is the side:
+## +1 behind, -1 in front.
+static func lamp_depths(root: Node3D, instances: Array) -> Array:
+	var best: Array = []
+	for spot in LAMP_SPOTS:
+		best.append(-INF)
+	var near := LENGTH * 0.5 * 0.5
+	for mi in instances:
+		if mi.mesh == null or not mi.visible:
+			continue
+		var xf := _relative(mi, root)
+		for i in range(mi.mesh.get_surface_count()):
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var p: Vector3 = xf * v
+				if absf(p.z) < near:
+					continue
+				for k in range(LAMP_SPOTS.size()):
+					var spot: Vector3 = LAMP_SPOTS[k]
+					var depth := p.z * spot.z
+					if depth > best[k] and absf(p.x - spot.x) < 0.1 and absf(p.y - spot.y) < 0.07:
+						best[k] = depth
+	var out: Array = []
+	for k in range(LAMP_SPOTS.size()):
+		var spot: Vector3 = LAMP_SPOTS[k]
+		var depth: float = best[k]
+		if depth == -INF:
+			depth = LENGTH * 0.5 - 0.08
+		out.append(depth * spot.z)
+	return out
 
 static func _emissive(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -161,10 +238,11 @@ static func _finish(mat: BaseMaterial3D, paint_names: Dictionary) -> void:
 	var n := mat.resource_name.to_lower()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if n.contains("glass") or n.contains("window"):
+		# dark tinted windows; lamp covers stay clear so the lamp shows through
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-		mat.albedo_color = Color(0.08, 0.12, 0.15, 0.34)
-		mat.metallic = 0.3
-		mat.roughness = 0.04
+		mat.albedo_color = Color(0.05, 0.08, 0.11, 0.25 if n.contains("light") else 0.74)
+		mat.metallic = 0.55
+		mat.roughness = 0.03
 	elif n.contains("tyre") or n.contains("tire") or n.contains("rubber"):
 		mat.metallic = 0.0
 		mat.roughness = maxf(mat.roughness, 0.82)
@@ -336,7 +414,8 @@ static func _prototype(spec: Dictionary) -> Dictionary:
 			mi.set_meta("interior", true)
 			mi.visibility_range_end = 45.0
 
-	var proto := {"root": root, "paint_names": paint_names, "half_length": LENGTH * 0.5}
+	var proto := {"root": root, "paint_names": paint_names, "half_length": LENGTH * 0.5,
+		"lamp_z": lamp_depths(root, instances)}
 	_cache[spec.id] = proto
 	return proto
 

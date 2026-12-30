@@ -17,6 +17,7 @@ const ChaseCamera := preload("res://scripts/chase_camera.gd")
 const MotionBlur := preload("res://scripts/motion_blur.gd")
 const Driver := preload("res://scripts/ai.gd")
 const Tour := preload("res://scripts/tour.gd")
+const Guard := preload("res://scripts/terrain_guard.gd")
 const RIVALS := 5
 
 var career
@@ -81,6 +82,8 @@ func _ready() -> void:
 	_apply_settings()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
+			# the tour wants to see Terrain3D fail, not to fall back quietly
+			Guard.enabled = false
 			var tour := Tour.new()
 			add_child(tour)
 			tour.run(self, arg.trim_prefix("--shots="))

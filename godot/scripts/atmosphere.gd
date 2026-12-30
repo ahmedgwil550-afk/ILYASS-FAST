@@ -115,11 +115,15 @@ func set_night(value: float, force := false) -> void:
 	sun.look_at_from_position(toward * 100.0, Vector3.ZERO, Vector3.UP)
 	var day_color: Color = look.sun
 	sun.light_color = day_color.lerp(Color(1.0, 0.5, 0.22), dusk).lerp(Color(0.5, 0.64, 1.0), dark)
-	sun.light_energy = lerpf(lerpf(1.75, 1.15, dusk), 0.2, dark)
+	sun.light_energy = lerpf(lerpf(1.75, 1.15, dusk), 0.55, dark)
 	sun.light_volumetric_fog_energy = lerpf(1.2, 2.4, dusk)
 	sky_material.set_shader_parameter("night", night)
-	env.ambient_light_energy = lerpf(1.0, 0.7, dark)
-	env.tonemap_exposure = lerpf(lerpf(1.0, 1.05, dusk), 1.2, dark)
+	# a night sky gives almost no light of its own: lift the shadows with
+	# moonlight blue so the road and the cars can still be read
+	env.ambient_light_color = Color(0.2, 0.27, 0.45)
+	env.ambient_light_sky_contribution = lerpf(1.0, 0.25, dark)
+	env.ambient_light_energy = lerpf(1.0, 0.9, dark)
+	env.tonemap_exposure = lerpf(lerpf(1.0, 1.05, dusk), 1.3, dark)
 	var fog: Color = look.fog
 	fog = fog.lerp(Color(0.82, 0.45, 0.3), dusk * 0.7).lerp(Color(0.025, 0.04, 0.085), dark)
 	env.fog_light_color = fog

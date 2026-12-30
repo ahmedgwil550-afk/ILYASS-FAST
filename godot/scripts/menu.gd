@@ -12,7 +12,7 @@ var career
 var screen := ""
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var font := SystemFont.new()
@@ -53,7 +53,10 @@ func _column(x: float, width: float, separation := 10) -> VBoxContainer:
 	box.anchor_right = x
 	box.anchor_top = 0.0
 	box.anchor_bottom = 1.0
-	box.offset_right = width
+	# columns on the left start to the right of the notch
+	var inset := Touch.safe_inset(size).x if x < 0.4 else 0.0
+	box.offset_left = inset
+	box.offset_right = inset + width
 	box.offset_top = 16
 	box.offset_bottom = -16
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -210,7 +213,7 @@ func loading(text: String) -> void:
 	screen = "loading"
 	var shade := ColorRect.new()
 	shade.color = Color(0.015, 0.02, 0.04, 1.0)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var box := _column(0.5, 600, 14)
 	box.offset_left = -300

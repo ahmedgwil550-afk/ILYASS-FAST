@@ -6,6 +6,7 @@ signal pause_pressed
 signal camera_pressed
 
 const WHEEL_R := 112.0
+const MAP_R := 62.0
 const RED := Color(0.93, 0.18, 0.14)
 const AMBER := Color(1.0, 0.76, 0.2)
 
@@ -34,7 +35,9 @@ var _map_points := PackedVector2Array()
 var _map_scale := 1.0
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# anchors alone would keep the empty starting rect, and the whole HUD would
+	# be laid out around the top-left corner
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var system := SystemFont.new()
 	system.font_names = PackedStringArray(["Geeza Pro", "Noto Sans Arabic", "DejaVu Sans", "sans-serif"])
@@ -61,7 +64,7 @@ func begin(race_ref) -> void:
 		var reach := 1.0
 		for p in points:
 			reach = maxf(reach, maxf(absf(p.x), absf(p.z)))
-		_map_scale = 66.0 / reach
+		_map_scale = MAP_R * 0.86 / reach
 		for i in range(0, points.size(), 8):
 			_map_points.append(Vector2(points[i].x, points[i].z) * _map_scale)
 		_map_points.append(_map_points[0])
@@ -75,13 +78,7 @@ func _layout() -> void:
 	var view := size
 	if view.x < 100:
 		view = Vector2(1280, 592)
-	# keep controls out from under the notch and the home bar
-	var window := Vector2(DisplayServer.window_get_size())
-	var safe := DisplayServer.get_display_safe_area()
-	_inset = Vector2.ZERO
-	if OS.has_feature("mobile") and window.x > 0:
-		var ratio := view / window
-		_inset = Vector2(maxf(safe.position.x, window.x - safe.end.x) * ratio.x, (window.y - safe.end.y) * ratio.y)
+	_inset = safe_inset(view)
 	var left := 18.0 + _inset.x
 	var right := view.x - 18.0 - _inset.x
 	var bottom := view.y - 12.0 - _inset.y * 0.6
@@ -99,6 +96,19 @@ func _layout() -> void:
 	if manual:
 		_rects.up = Rect2(right - 96, bottom - 372, 96, 66)
 		_rects.down = Rect2(right - 96, bottom - 298, 96, 66)
+
+## how far to keep controls out from under the notch and the home bar
+static func safe_inset(view: Vector2) -> Vector2:
+	var window := Vector2(DisplayServer.window_get_size())
+	if not OS.has_feature("mobile") or window.x <= 0.0:
+		return Vector2.ZERO
+	var safe := DisplayServer.get_display_safe_area()
+	var ratio := view / window
+	return Vector2(maxf(safe.position.x, window.x - safe.end.x) * ratio.x, (window.y - safe.end.y) * ratio.y)
+
+## the map sits under the camera and pause buttons, clear of the pedals
+func minimap_centre() -> Vector2:
+	return Vector2(size.x - 86.0 - _inset.x, 136.0)
 
 func _key_at(pos: Vector2) -> String:
 	for key in _rects:
@@ -289,8 +299,8 @@ func _dashboard() -> void:
 	_text(c + Vector2(0, 50), gear_name, 19, RED if car.gear < 0 else AMBER, HORIZONTAL_ALIGNMENT_CENTER, 40)
 
 func _minimap() -> void:
-	var centre := Vector2(92 + _inset.x, 152)
-	draw_circle(centre, 76, Color(0.02, 0.03, 0.06, 0.55))
+	var centre := minimap_centre()
+	draw_circle(centre, MAP_R, Color(0.02, 0.03, 0.06, 0.55))
 	var shifted := PackedVector2Array()
 	for p in _map_points:
 		shifted.append(centre + p)

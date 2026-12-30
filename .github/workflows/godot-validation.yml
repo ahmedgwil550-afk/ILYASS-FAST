@@ -65,9 +65,11 @@ jobs:
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $VK --gpu-validation --audio-driver Dummy --resolution 640x296 -- --shots=/tmp/check > /tmp/validation.log 2>&1 || true
           grep -E -m 40 -i "VUID|validation|^ERROR|handle_crash|world " /tmp/validation.log > shots/validation.log || true
           everything=terrain,particles,decal,probe,occlusion,multimesh,shadows,glow,fog,upscale,blur,effekseer,volumetric,ssao,mirror
+          # Terrain3D's shader is known to crash this software driver; the Metal
+          # job below draws it on a real graphics stack
           run "$VK" none \
-            || run "$VK" particles,decal,probe \
             || run "$VK" terrain \
+            || run "$VK" particles,decal,probe \
             || run "$VK" occlusion,multimesh \
             || run "$VK" shadows,glow,fog,ssao,volumetric,upscale,blur,effekseer,mirror \
             || run "$VK" $everything \
@@ -96,3 +98,59 @@ jobs:
         run: |
           grep -q "TOUR COMPLETE" /tmp/run.log
           if grep -E "SCRIPT ERROR|SHADER ERROR" /tmp/run.log; then exit 1; fi
+
+  metal:
+    # iOS draws with Metal, so the same tour also runs on a Mac with Metal
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8
+        run: |
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-app
+          echo "GODOT=/tmp/godot-app/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Fetch vehicles and add-ons
+        run: |
+          bash scripts/fetch_vehicle_assets.sh
+          bash scripts/fetch_addons.sh
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path godot --import > /tmp/import1.log 2>&1 || true
+          "$GODOT" --headless --path godot --import > /tmp/import.log 2>&1 || true
+          tail -n 20 /tmp/import.log
+      - name: Render every map with Metal
+        run: |
+          mkdir -p shots
+          run() { # plain
+            echo "=== metal render plain=$1" | tee -a shots/render.log
+            "$GODOT" --path godot --rendering-driver metal --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$1 > /tmp/run.log 2>&1 &
+            pid=$!
+            # macOS has no timeout(1): stop a hung run after 15 minutes
+            ( sleep 900; kill -9 $pid ) > /dev/null 2>&1 &
+            watchdog=$!
+            wait $pid || echo "render exit $?" >> /tmp/run.log
+            kill $watchdog 2>/dev/null || true
+            cat /tmp/run.log >> shots/render.log
+            grep -q "TOUR COMPLETE" /tmp/run.log
+          }
+          : > shots/render.log
+          if run none; then echo "METAL: everything drawn" >> shots/render.log; else run terrain || true; fi
+          grep -E "METAL|=== |ground:|TOUR|exit|ERROR|^SHOT" shots/render.log | head -n 150
+      - name: Publish Metal screenshots to a branch
+        if: (!cancelled())
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b ci-screenshots-metal
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Metal screenshots from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" ci-screenshots-metal
+      - name: Fail if Terrain3D could not be drawn
+        run: |
+          grep -q "METAL: everything drawn" shots/render.log
+

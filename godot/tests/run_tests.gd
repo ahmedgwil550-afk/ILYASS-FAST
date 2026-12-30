@@ -12,6 +12,8 @@ const Touch := preload("res://scripts/touch.gd")
 const World := preload("res://scripts/world.gd")
 const Race := preload("res://scripts/race.gd")
 const CityChecks := preload("res://tests/city_checks.gd")
+const Menu := preload("res://scripts/menu.gd")
+const Guard := preload("res://scripts/terrain_guard.gd")
 
 var failures := 0
 var checks := 0
@@ -27,6 +29,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	Guard.enabled = false
 	check(ProjectSettings.get_setting("physics/3d/physics_engine") == "Jolt Physics", "Jolt Physics is the 3D engine")
 	for name_ in ["Terrain3D", "VoxelBuffer", "VoxelMesherTransvoxel", "EffekseerEmitter3D"]:
 		check(ClassDB.class_exists(name_), "add-on class " + name_)
@@ -35,6 +38,8 @@ func _run() -> void:
 	CityChecks.run(check)
 	_saving()
 	_steering()
+	await _screen_layout()
+	_terrain_guard()
 	_cars()
 	await _physics()
 	await _maps()
@@ -108,6 +113,35 @@ func _steering() -> void:
 	check(touch.wheel_target(rim, rim + Vector2(0, 30)) > touch.wheel_target(rim, rim - Vector2(0, 30)), "rolling the rim turns the wheel")
 	touch.free()
 
+## the dashboard once collapsed into the top-left corner; keep it full screen
+func _screen_layout() -> void:
+	var layer := CanvasLayer.new()
+	root.add_child(layer)
+	var hud = Touch.new()
+	var menu = Menu.new()
+	layer.add_child(hud)
+	layer.add_child(menu)
+	await process_frame
+	var screen: Vector2 = hud.get_viewport_rect().size
+	check(screen != Vector2.ZERO and hud.size.is_equal_approx(screen), "the dashboard covers the whole screen", "%s of %s" % [hud.size, screen])
+	check(menu.size.is_equal_approx(screen), "menus cover the whole screen", str(menu.size))
+	hud.size = Vector2(1280, 592)
+	hud._layout()
+	var map_box := Rect2(hud.minimap_centre() - Vector2.ONE * Touch.MAP_R, Vector2.ONE * Touch.MAP_R * 2.0)
+	var covered: Array = []
+	for key in hud._rects:
+		if hud._rects[key].intersects(map_box):
+			covered.append(key)
+	check(covered.is_empty(), "the map is clear of every button", str(covered))
+	layer.queue_free()
+
+func _terrain_guard() -> void:
+	check(Guard.decide("", "1") == [true, "trying:1"], "first start tries Terrain3D")
+	check(Guard.decide("ok:1", "1") == [true, "ok:1"], "a device that drew it keeps it")
+	check(Guard.decide("trying:1", "1") == [false, "failed:1"], "a start that never finished falls back")
+	check(Guard.decide("failed:1", "1") == [false, "failed:1"], "and stays on the fallback")
+	check(Guard.decide("failed:1", "2") == [true, "trying:2"], "an update tries again")
+
 func _cars() -> void:
 	for spec in Data.CARS:
 		check(ResourceLoader.exists(spec.model), spec.id + " model was imported")
@@ -120,6 +154,12 @@ func _cars() -> void:
 		var body: Node3D = visual.root.get_node("Body")
 		var box := CarLoader._bounds(body, visual.root)
 		check(absf(box.size.z - CarLoader.LENGTH) < 0.7 and box.size.x < 3.0, spec.id + " is car sized and points forward", str(box.size))
+		var depths: Array = CarLoader._cache[spec.id].lamp_z
+		var placed := true
+		for i in range(depths.size()):
+			var side: float = CarLoader.LAMP_SPOTS[i].z
+			placed = placed and float(depths[i]) * side > 0.9 and float(depths[i]) * side < CarLoader.LENGTH * 0.5 + 0.05
+		check(placed, spec.id + " lamps sit on the front and back of the body", str(depths))
 		visual.root.free()
 
 func _step(seconds: float) -> void:

@@ -328,8 +328,8 @@ func _lamp_posts() -> void:
 		_multi(post, chunks[c], _chunk_centre(chunks[c]), 0.0, 420.0, false)
 	for i in range(LIGHT_POOL):
 		var light := OmniLight3D.new()
-		light.omni_range = 19.0
-		light.omni_attenuation = 1.1
+		light.omni_range = 26.0
+		light.omni_attenuation = 0.9
 		light.light_color = _lamp_material.emission
 		light.light_energy = 0.0
 		light.light_volumetric_fog_energy = 1.6
@@ -490,7 +490,7 @@ func update_lights(focus: Vector3, delta: float) -> void:
 		var light := _lamp_pool[k]
 		if k < order.size():
 			light.position = _lamps[int(order[k].y)]
-			light.light_energy = _night * 5.0 * (1.0 - smoothstep(100.0, 150.0, sqrt(order[k].x)))
+			light.light_energy = _night * 9.0 * (1.0 - smoothstep(100.0, 150.0, sqrt(order[k].x)))
 			light.visible = true
 		else:
 			light.visible = false

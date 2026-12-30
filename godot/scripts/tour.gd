@@ -58,14 +58,23 @@ func _city_views() -> void:
 	eye.far = 4000.0
 	eye.fov = 62.0
 	add_child(eye)
+	game.touch.visible = false
+	var env: Environment = game.world.atmosphere.env
 	for night in [0.35, 1.0]:
 		game.race.night_override = night
 		for label in views:
 			eye.look_at_from_position(views[label][0], views[label][1], Vector3.UP)
 			eye.current = true
 			game.world.terrain.set_camera(eye)
+			# from high up the mist would hide whether the streets join
+			var high: bool = views[label][0].y > 100.0
+			env.fog_enabled = not high
+			env.volumetric_fog_enabled = not high
 			await _wait(0.4)
 			await _shot("neon_%s_%s" % [label, "dusk" if night < 0.5 else "night"])
+	env.fog_enabled = true
+	env.volumetric_fog_enabled = true
+	game.touch.visible = true
 	game.camera.current = true
 	game.world.terrain.set_camera(game.camera)
 	eye.queue_free()
