@@ -29,7 +29,23 @@ func _shot(name_: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	image.save_png(folder.path_join(name_ + ".png"))
+	if name_.ends_with("_2_driving"):
+		# an all-black road means something failed to draw, so say it loudly
+		var light := _brightness(image)
+		print("BRIGHTNESS ", name_, " ", snappedf(light, 0.001))
+		if light < 0.012:
+			print("BLACK FRAME ", name_)
 	print("SHOT ", name_, "  ", game.perf.report(), "  draw_calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+
+## average light of the road area just ahead of the car
+func _brightness(image: Image) -> float:
+	var sum := 0.0
+	var samples := 0
+	for y in range(int(image.get_height() * 0.5), int(image.get_height() * 0.72), 6):
+		for x in range(int(image.get_width() * 0.22), int(image.get_width() * 0.72), 6):
+			sum += image.get_pixel(x, y).get_luminance()
+			samples += 1
+	return sum / maxi(samples, 1)
 
 func _physics_process(delta: float) -> void:
 	if driver and game.race:
@@ -60,6 +76,7 @@ func _city_views() -> void:
 	add_child(eye)
 	game.touch.visible = false
 	var env: Environment = game.world.atmosphere.env
+	var volumetric: bool = env.volumetric_fog_enabled
 	for night in [0.35, 1.0]:
 		game.race.night_override = night
 		for label in views:
@@ -69,11 +86,11 @@ func _city_views() -> void:
 			# from high up the mist would hide whether the streets join
 			var high: bool = views[label][0].y > 100.0
 			env.fog_enabled = not high
-			env.volumetric_fog_enabled = not high
+			env.volumetric_fog_enabled = volumetric and not high
 			await _wait(0.4)
 			await _shot("neon_%s_%s" % [label, "dusk" if night < 0.5 else "night"])
 	env.fog_enabled = true
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = volumetric
 	game.touch.visible = true
 	game.camera.current = true
 	game.world.terrain.set_camera(game.camera)

@@ -25,6 +25,16 @@ var _applied := -1.0
 var _drift := 0.0
 var _timer := 0.0
 
+## Some GPUs (Apple A12 and older, and virtual Macs) cannot write textures
+## atomically. Godot's volumetric fog still tries on Metal and then draws the
+## whole world black (godotengine/godot#126694), so they keep the plain mist.
+static func volumetric_fog_supported() -> bool:
+	var device := RenderingServer.get_rendering_device()
+	if device == null:
+		return false
+	return device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R32_UINT,
+		RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_ATOMIC_BIT)
+
 func build(map_id: String) -> void:
 	look = LOOKS[map_id]
 	var noise := FastNoiseLite.new()
@@ -70,7 +80,7 @@ func build(map_id: String) -> void:
 	env.fog_aerial_perspective = 0.55
 	env.fog_sky_affect = 0.12
 	env.fog_sun_scatter = 0.25
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = volumetric_fog_supported()
 	env.volumetric_fog_length = 130.0
 	env.volumetric_fog_anisotropy = 0.55
 	env.volumetric_fog_sky_affect = 0.15

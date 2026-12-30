@@ -97,7 +97,7 @@ jobs:
         if: steps.import.conclusion == 'success'
         run: |
           grep -q "TOUR COMPLETE" /tmp/run.log
-          if grep -E "SCRIPT ERROR|SHADER ERROR" /tmp/run.log; then exit 1; fi
+          if grep -E "SCRIPT ERROR|SHADER ERROR|BLACK FRAME" /tmp/run.log; then exit 1; fi
 
   metal:
     # iOS draws with Metal, so the same tour also runs on a Mac with Metal
@@ -137,7 +137,8 @@ jobs:
           }
           : > shots/render.log
           if run none; then echo "METAL: everything drawn" >> shots/render.log; else run terrain || true; fi
-          grep -E "METAL|=== |ground:|TOUR|exit|ERROR|^SHOT" shots/render.log | head -n 150
+          grep -E "METAL|=== |ground:|TOUR|exit|BRIGHTNESS|BLACK|^SHOT" shots/render.log
+          grep "^ERROR" shots/render.log | sort | uniq -c | sort -rn | head -n 15
       - name: Publish Metal screenshots to a branch
         if: (!cancelled())
         env:
@@ -153,4 +154,5 @@ jobs:
       - name: Fail if Terrain3D could not be drawn
         run: |
           grep -q "METAL: everything drawn" shots/render.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR|BLACK FRAME" shots/render.log; then exit 1; fi
 

@@ -4,6 +4,7 @@ extends Node
 ## an effect over its budget, then render resolution (GPU bound), or draw
 ## distance and particle counts (CPU bound). It is restored when there is room.
 
+const Atmosphere := preload("res://scripts/atmosphere.gd")
 const RESOLUTION := [1.0, 0.85, 0.75, 0.67, 0.59]
 const BUDGET := {"reflection": 2.2, "volumetric": 1.8, "ssao": 1.4, "shadows": 3.0, "motion_blur": 0.9}
 ## relative cost of each level of an effect
@@ -55,6 +56,9 @@ func set_preset(index: int, fps: int) -> void:
 	target_fps = fps
 	Engine.max_fps = fps
 	levels = PRESETS[preset].duplicate()
+	# nothing to save on an effect this GPU cannot draw
+	if not Atmosphere.volumetric_fog_supported():
+		levels.volumetric = 2
 	_history.clear()
 	apply_all()
 
@@ -96,7 +100,8 @@ func _apply(key: String) -> void:
 				world.water.scale_factor = [0.34, 0.24, 0.2][i]
 		"volumetric":
 			if world and world.atmosphere:
-				world.atmosphere.env.volumetric_fog_enabled = i < 2 and not disabled.has("volumetric")
+				world.atmosphere.env.volumetric_fog_enabled = i < 2 and not disabled.has("volumetric") \
+					and Atmosphere.volumetric_fog_supported()
 			RenderingServer.environment_set_volumetric_fog_volume_size([64, 48, 32][i], [48, 40, 32][i])
 		"ssao":
 			if world and world.atmosphere:
