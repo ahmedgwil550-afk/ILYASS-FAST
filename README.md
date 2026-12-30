@@ -8,6 +8,31 @@
 - **3 سيارات** (Mercedes-AMG GT3، Ford GT، Bugatti Veyron) مع طلاء لامع وانعكاس الشمس، وترقيات وألوان.
 - سباق ضد 5 خصوم، وبطولة من 4 جولات، وكراج. يبدأ السباق نهاراً ثم يغرب ويظلم فتشتعل أضواء السيارات والحلبة.
 
+## مدينة النيون
+
+تُولَّد المدينة من شبكة إحداثيات واحدة (`godot/scripts/city`):
+
+| النظام | الملف |
+|---|---|
+| CityGenerator (يشغّل الباقي) | `city_generator.gd` |
+| الشبكة الموحدة / DistrictSystem | `city_grid.gd` / `district_system.gd` |
+| RoadNetwork / IntersectionSystem | `road_network.gd` / `intersection_system.gd` |
+| BuildingGenerator / FacadeGenerator | `building_generator.gd` / `facade_generator.gd` |
+| SidewalkGenerator / StreetFurniture | `sidewalk_generator.gd` / `street_furniture.gd` |
+| CityGeometryManager | `city_geometry.gd` |
+
+الشوارع تنتهي بحواجز عند الحلبة، ولا تقطع طريق السباق. الاختبارات في `godot/tests/city_checks.gd`.
+
+المراحل:
+
+- [x] 1. City Foundation
+- [ ] 2. Advanced Buildings
+- [ ] 3. Road Environment (جسور وأنفاق ولوحات)
+- [ ] 4. Natural Environment
+- [ ] 5. Rendering
+- [ ] 6. City Simulation (مرور ومشاة وإشارات)
+- [ ] 7. Streaming & Optimization
+
 ## التحكم (على الشاشة)
 
 | العنصر | المكان | الوظيفة |
