@@ -9,6 +9,7 @@ const SIZE := 512
 const SPACING := 4.0
 const ORIGIN := -1024.0
 const SEA_LEVEL := -7.6
+static var use_terrain3d := true   # test-only switch
 const LAYERS := {
 	"atlas": ["snow", "rock", "gravel", "ice"],
 	"coast": ["beach", "grass", "rock", "dirt"],
@@ -44,7 +45,7 @@ func build(track_ref, definition: Dictionary) -> void:
 	var control := _control
 	var color := _color
 	_collision()
-	if ClassDB.class_exists("Terrain3D"):
+	if use_terrain3d and ClassDB.class_exists("Terrain3D"):
 		_build_terrain3d(control, color)
 	else:
 		_build_fallback(control, color)
@@ -302,6 +303,7 @@ func _build_terrain3d(control: PackedInt32Array, color: PackedByteArray) -> void
 	terrain.set("assets", assets)
 	terrain.set("material", material)
 	terrain.set("collision_mode", 0)
+	terrain.set("free_editor_textures", false)
 	add_child(terrain)
 	var height_image := Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, heights.to_byte_array())
 	var control_image := Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, control.to_byte_array())

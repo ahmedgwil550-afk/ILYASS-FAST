@@ -12,6 +12,7 @@ const Touch := preload("res://scripts/touch.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Perf := preload("res://scripts/perf.gd")
 const Vfx := preload("res://scripts/vfx.gd")
+const Terrain := preload("res://scripts/terrain.gd")
 const ChaseCamera := preload("res://scripts/chase_camera.gd")
 const MotionBlur := preload("res://scripts/motion_blur.gd")
 const Driver := preload("res://scripts/ai.gd")
@@ -68,13 +69,15 @@ func _ready() -> void:
 	menu.action.connect(_on_action)
 	touch.pause_pressed.connect(pause)
 	touch.camera_pressed.connect(func(): camera.next_view())
-	# test-only: --plain=upscale,blur,effekseer,volumetric,ssao,mirror
+	# test-only: --plain=name,name switches parts of the renderer off
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--plain="):
 			perf.disabled = arg.trim_prefix("--plain=").split(",")
 			if perf.disabled.has("blur"):
 				camera.compositor = null
 			Vfx.effekseer_allowed = not perf.disabled.has("effekseer")
+			Terrain.use_terrain3d = not perf.disabled.has("terrain")
+			get_tree().node_added.connect(_plain_node)
 	_apply_settings()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
@@ -83,6 +86,26 @@ func _ready() -> void:
 			tour.run(self, arg.trim_prefix("--shots="))
 			return
 	show_home()
+
+## test-only: finds out which part a software renderer cannot draw
+func _plain_node(node: Node) -> void:
+	var off: PackedStringArray = perf.disabled
+	if (off.has("particles") and node is GPUParticles3D) or (off.has("decal") and node is Decal) \
+			or (off.has("probe") and node is ReflectionProbe) or (off.has("occlusion") and node is OccluderInstance3D) \
+			or (off.has("multimesh") and node is MultiMeshInstance3D):
+		node.set_deferred("visible", false)
+	elif off.has("shadows") and node is Light3D:
+		node.set_deferred("shadow_enabled", false)
+	elif node is WorldEnvironment:
+		_plain_environment.call_deferred(node)
+
+func _plain_environment(node: WorldEnvironment) -> void:
+	if node.environment == null:
+		return
+	if perf.disabled.has("glow"):
+		node.environment.glow_enabled = false
+	if perf.disabled.has("fog"):
+		node.environment.fog_enabled = false
 
 func _apply_settings() -> void:
 	var options: Dictionary = career.state.settings

@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +23,7 @@ jobs:
       - name: Install Godot 4.8 and a software Vulkan driver
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 fonts-dejavu-core > /dev/null
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri vulkan-validationlayers fonts-dejavu-core > /dev/null
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
           echo "GODOT=/tmp/godot-bin/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
@@ -51,15 +51,29 @@ jobs:
         if: (!cancelled()) && steps.import.conclusion == 'success'
         run: |
           mkdir -p shots
-          # The runner has only a software Vulkan driver. If it crashes, switch
-          # heavy effects off step by step, and record which run got through.
-          : > shots/render.log
-          for plain in none upscale upscale,blur upscale,blur,effekseer upscale,blur,effekseer,volumetric,ssao,mirror; do
-            echo "=== render with plain=$plain" | tee -a shots/render.log
-            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot --rendering-driver vulkan --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$plain > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
+          # The runner has no GPU, only software drivers. If one crashes, switch
+          # parts off step by step and record which run got through.
+          run() { # driver-args plain
+            echo "=== render with $1 plain=$2" | tee -a shots/render.log
+            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $1 --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$2 > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
             cat /tmp/run.log >> shots/render.log
-            if grep -q "TOUR COMPLETE" /tmp/run.log; then break; fi
-          done
+            grep -q "TOUR COMPLETE" /tmp/run.log
+          }
+          : > shots/render.log
+          VK="--rendering-driver vulkan"
+          # one short run with the validation layer, to name what goes wrong
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $VK --gpu-validation --audio-driver Dummy --resolution 640x296 -- --shots=/tmp/check > /tmp/validation.log 2>&1 || true
+          grep -E -m 40 -i "VUID|validation|^ERROR|handle_crash|world " /tmp/validation.log > shots/validation.log || true
+          everything=terrain,particles,decal,probe,occlusion,multimesh,shadows,glow,fog,upscale,blur,effekseer,volumetric,ssao,mirror
+          run "$VK" none \
+            || run "$VK" particles,decal,probe \
+            || run "$VK" terrain \
+            || run "$VK" occlusion,multimesh \
+            || run "$VK" shadows,glow,fog,ssao,volumetric,upscale,blur,effekseer,mirror \
+            || run "$VK" $everything \
+            || run "$VK --rendering-method mobile" upscale,blur \
+            || run "--rendering-driver opengl3" blur,effekseer \
+            || true
           tail -n 120 shots/render.log
           cp /tmp/import.log shots/import.log 2>/dev/null || true
           cp /tmp/tests.log shots/tests.log 2>/dev/null || true

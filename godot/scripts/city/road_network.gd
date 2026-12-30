@@ -33,6 +33,12 @@ func build(road_field) -> void:
 				continue
 			var reach := _clear_length(a, dir, Grid.STREET * 0.5, road_edge)
 			var whole := reach.x >= Grid.BLOCK and reach.y >= Grid.BLOCK
+			if whole:
+				# its pavements must fit too: a street running beside the
+				# circuit would otherwise spill them onto the race road
+				var outer := _clear_length(a, dir, Grid.STREET * 0.5 + Grid.SIDEWALK, field.half_width + 3.0)
+				if outer.x < Grid.BLOCK or outer.y < Grid.BLOCK:
+					continue
 			if whole and candidates.has(b):
 				if dir.x + dir.y > 0:
 					segments[key(a, dir)] = true

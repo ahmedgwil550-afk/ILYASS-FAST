@@ -209,7 +209,7 @@ func _physics_process(delta: float) -> void:
 				grip *= 0.46
 			if kick_time > 0.0:
 				grip *= 0.55
-			if drifting and drive > 0.5:
+			if drifting and drive > 0.5 and absf(steer_input) > 0.25:
 				grip *= 0.8
 		var slip := atan2(v_lat, maxf(absf(v_long), 5.0))
 		var f_lat := -Drive.tire_curve(slip) * grip * fz
@@ -318,8 +318,13 @@ func _apply_body_forces(delta: float, forward: Vector3, up: Vector3, vel: Vector
 	apply_central_force(-vel * vel.length() * drag - vel * rolling)
 	if grounded > 0:
 		apply_central_force(-up * speed * speed * 1.3)
-		var damping := 700.0 if drifting else 2600.0
+		# the driver keeps a slide going with the handbrake, a clutch kick or the
+		# wheel; with all three released the tyres settle the car straight
+		var holding := handbrake_input or kick_time > 0.0 or absf(steer_input) > 0.25
+		var damping := 2600.0 if not drifting else (700.0 if holding else 5200.0)
 		apply_torque(up * (-angular_velocity.dot(up) * damping))
+		if speed > 8.0 and not holding:
+			apply_torque(up * (-slip_angle * 9000.0))
 		# hold a big slide instead of letting it become a spin: past about 37
 		# degrees, bleed off the rotation that keeps widening it and pull the
 		# nose back towards the direction of travel
