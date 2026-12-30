@@ -49,8 +49,8 @@
 - الفيزياء: **Jolt** المدمج في Godot (120 مرة في الثانية) مع نموذج إطارات خاص للدريفت.
 - التضاريس: **Terrain3D**، والصخور والأقواس: **Voxel Tools**، والمؤثرات: **Effekseer** (أمثلة المشروع الرسمية).
 - أشجار تُبنى فرعاً فرعاً، بلحاء متشقق وطحلب وأوراق تمرر الضوء وتضيء ليلاً.
-- خامات Procedural (normal / roughness / AO)، سماء HDR، ضباب طبقي وحجمي، انعكاس مستوي للماء، motion blur.
-- الأداء: LOD وHLOD، Occlusion Culling، دقة ديناميكية، Texture Streaming، GPU Instancing، وتكبير زمني (MetalFX أو FSR2). لكل مؤثر ميزانية، ولا تنخفض الجودة إلا حسب عنق الزجاجة (GPU أو CPU).
+- خامات Procedural (normal / roughness / AO)، سماء HDR، ضباب طبقي وحجمي (الحجمي على المعالجات التي تدعمه؛ الأقدم مثل A12 تحتفظ بالضباب الطبقي لتفادي [شاشة سوداء](https://github.com/godotengine/godot/issues/126694))، انعكاس مستوي للماء، motion blur.
+- الأداء: LOD وHLOD، Occlusion Culling، دقة ديناميكية، GPU Instancing، وتكبير زمني (MetalFX أو FSR2). لكل مؤثر ميزانية، ولا تنخفض الجودة إلا حسب عنق الزجاجة (GPU أو CPU). بثّ الخامات (Texture Streaming) غير مفعّل: ما زال تجريبياً في Godot 4.8، وخامات اللعبة مضغوطة (ASTC) وصغيرة.
 
 ## البناء
 
