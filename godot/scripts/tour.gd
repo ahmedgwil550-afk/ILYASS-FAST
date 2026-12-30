@@ -37,6 +37,39 @@ func _physics_process(delta: float) -> void:
 		if not car.frozen_start:
 			driver.drive(delta, 0.0, 0.0)
 
+## looks at the city from above and from its streets, to check by eye that
+## roads join up and everything stands on the ground
+func _city_views() -> void:
+	var city = game.world.city
+	var views := {}
+	views["8_city_above"] = [Vector3(0, 520, 640), Vector3(0, 0, 40)]
+	views["9_city_roofs"] = [Vector3(330, 120, 330), Vector3(0, 10, 0)]
+	for key in city.network.stubs:
+		var v: Vector4i = key
+		var at := Vector2(v.x, v.y) * 88.0
+		var ahead := Vector2(v.z, v.w)
+		var reach: Vector2 = city.network.stubs[key].road
+		if minf(reach.x, reach.y) > 40.0:
+			var end := at + ahead * (minf(reach.x, reach.y) + 9.0)
+			views["10_junction"] = [Vector3(end.x, 4.5, end.y), Vector3(at.x, 1.0, at.y)]
+			views["11_street"] = [Vector3(at.x, 2.2, at.y), Vector3(at.x + ahead.x * 40.0, 3.0, at.y + ahead.y * 40.0)]
+			break
+	var eye := Camera3D.new()
+	eye.far = 4000.0
+	eye.fov = 62.0
+	add_child(eye)
+	for night in [0.35, 1.0]:
+		game.race.night_override = night
+		for label in views:
+			eye.look_at_from_position(views[label][0], views[label][1], Vector3.UP)
+			eye.current = true
+			game.world.terrain.set_camera(eye)
+			await _wait(0.4)
+			await _shot("neon_%s_%s" % [label, "dusk" if night < 0.5 else "night"])
+	game.camera.current = true
+	game.world.terrain.set_camera(game.camera)
+	eye.queue_free()
+
 func _tour() -> void:
 	await get_tree().process_frame
 	await game.show_home()
@@ -76,6 +109,8 @@ func _tour() -> void:
 		race.player.throttle_input = 1.0
 		await _wait(1.0)
 		await _shot(m.id + "_7_night")
+		if m.id == "neon":
+			await _city_views()
 		print("state ", m.id, " speed=", race.player.speed, " gear=", race.player.gear, " grounded=", race.player.grounded, " surface=", race.player.surface)
 		driver = null
 	print("TOUR COMPLETE")

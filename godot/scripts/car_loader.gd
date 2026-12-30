@@ -205,6 +205,35 @@ static func _is_wheel(n: String) -> bool:
 			return true
 	return false
 
+## FBX cars name their wheel objects even when the materials are generic
+## ("Chrome", "Logo"). Brake calipers do not spin, so they stay on the body.
+static func _is_wheel_node(n: String) -> bool:
+	if n.contains("steering") or n.contains("wheelbrake") or n.contains("caliper"):
+		return false
+	for found in RegEx.create_from_string("[a-z]+").search_all(n):
+		var word: String = found.get_string()
+		if word.begins_with("wheel") or word.begins_with("tyre") or word.begins_with("tire") or word == "rim" or word == "rims":
+			return true
+	return false
+
+## some models pose the front wheels turned: give a single wheel back its straight axle
+static func _straightened(xf: Transform3D, box: AABB) -> Transform3D:
+	var size := box.size
+	var thin := size.min_axis_index()
+	if size[thin] > size[(thin + 1) % 3] * 0.75 or size[thin] > size[(thin + 2) % 3] * 0.75:
+		return xf
+	var local := Vector3.ZERO
+	local[thin] = 1.0
+	var axle := (xf.basis * local).normalized()
+	if absf(axle.y) > 0.25:
+		return xf
+	var yaw := wrapf(atan2(axle.z, axle.x), -PI * 0.5, PI * 0.5)
+	if absf(yaw) < 0.06 or absf(yaw) > 1.1:
+		return xf
+	var centre := xf * box.get_center()
+	var turn := Basis(Vector3.UP, yaw)
+	return Transform3D(turn * xf.basis, centre + turn * (xf.origin - centre))
+
 static func _relative(node: Node3D, root: Node) -> Transform3D:
 	var t := node.transform
 	var p := node.get_parent()
@@ -327,9 +356,12 @@ static func _split_wheels(root: Node3D, instances: Array) -> void:
 			var mat: Material = mesh.surface_get_material(i)
 			if mat == null or not _is_wheel(mat.resource_name.to_lower()):
 				wheel_mesh = false
-		if not wheel_mesh:
+		var label: String = String(mi.name).to_lower()
+		if label.contains("wheelbrake") or label.contains("caliper"):
 			continue
-		var xf := _relative(mi, root)
+		if not wheel_mesh and not _is_wheel_node(label):
+			continue
+		var xf := _straightened(_relative(mi, root), mesh.get_aabb())
 		var normal_basis := xf.basis.inverse().transposed()
 		var flip := xf.basis.determinant() < 0.0
 		for i in range(mesh.get_surface_count()):
@@ -379,10 +411,18 @@ static func _split_wheels(root: Node3D, instances: Array) -> void:
 					continue
 				if not chunks[q].has(mat):
 					chunks[q][mat] = []
-				chunks[q][mat].append(part)
 				var box := AABB(part.v[0], Vector3.ZERO)
 				for p in part.v:
 					box = box.expand(p)
+				# straightening can stack a posed wheel on its twin: keep one
+				var twin := false
+				for other in chunks[q][mat]:
+					var other_centre: Vector3 = other.centre
+					twin = twin or (other.i.size() == part.i.size() and other_centre.distance_to(box.get_center()) < 0.1)
+				if twin:
+					continue
+				part["centre"] = box.get_center()
+				chunks[q][mat].append(part)
 				bounds[q] = box if not has[q] else bounds[q].merge(box)
 				has[q] = true
 		moved.append(mi)

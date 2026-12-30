@@ -11,6 +11,7 @@ const GameAudio := preload("res://scripts/audio.gd")
 const Touch := preload("res://scripts/touch.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Perf := preload("res://scripts/perf.gd")
+const Vfx := preload("res://scripts/vfx.gd")
 const ChaseCamera := preload("res://scripts/chase_camera.gd")
 const MotionBlur := preload("res://scripts/motion_blur.gd")
 const Driver := preload("res://scripts/ai.gd")
@@ -67,6 +68,13 @@ func _ready() -> void:
 	menu.action.connect(_on_action)
 	touch.pause_pressed.connect(pause)
 	touch.camera_pressed.connect(func(): camera.next_view())
+	# test-only: --plain=upscale,blur,effekseer,volumetric,ssao,mirror
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--plain="):
+			perf.disabled = arg.trim_prefix("--plain=").split(",")
+			if perf.disabled.has("blur"):
+				camera.compositor = null
+			Vfx.effekseer_allowed = not perf.disabled.has("effekseer")
 	_apply_settings()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):

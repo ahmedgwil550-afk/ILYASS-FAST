@@ -4,6 +4,7 @@ extends Node3D
 ## computed here, so there are no terrain files to ship.
 
 const Textures := preload("res://scripts/textures.gd")
+const CityGrid := preload("res://scripts/city/city_grid.gd")
 const SIZE := 512
 const SPACING := 4.0
 const ORIGIN := -1024.0
@@ -146,6 +147,12 @@ func _compute_heights() -> void:
 				natural += peak * mountain * smoothstep(55.0, 280.0, dr)
 			var height := natural
 			var d := road_distance[k]
+			if id == "neon":
+				# a city stands on flat land; only the ford keeps its trench
+				heights[k] = CityGrid.GROUND
+				if d < 11.0 and _flags[k] & WATER_FLAG:
+					heights[k] = _road_y[k] - 0.85
+				continue
 			if d < 80.0:
 				var ry := _road_y[k]
 				var flags := _flags[k]

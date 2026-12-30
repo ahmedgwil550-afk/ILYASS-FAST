@@ -4,6 +4,7 @@ extends Node3D
 
 const Textures := preload("res://scripts/textures.gd")
 const SKIDS := 700
+static var effekseer_allowed := true
 
 var map_id := ""
 var effects_available := false
@@ -228,7 +229,7 @@ func _build_weather() -> void:
 	add_child(_weather)
 
 func _build_effekseer() -> void:
-	effects_available = ClassDB.class_exists("EffekseerEmitter3D")
+	effects_available = effekseer_allowed and ClassDB.class_exists("EffekseerEmitter3D")
 	if not effects_available:
 		return
 	for key in EFFECTS:

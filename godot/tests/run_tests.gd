@@ -11,6 +11,7 @@ const Career := preload("res://scripts/career.gd")
 const Touch := preload("res://scripts/touch.gd")
 const World := preload("res://scripts/world.gd")
 const Race := preload("res://scripts/race.gd")
+const CityChecks := preload("res://tests/city_checks.gd")
 
 var failures := 0
 var checks := 0
@@ -31,6 +32,7 @@ func _run() -> void:
 		check(ClassDB.class_exists(name_), "add-on class " + name_)
 	_drive_rules()
 	_circuits()
+	CityChecks.run(check)
 	_saving()
 	_steering()
 	_cars()
@@ -224,6 +226,8 @@ func _maps() -> void:
 		world.build(m.id)
 		print("      ", m.id, " build ms ", world.build_ms, " total ", Time.get_ticks_msec() - start, "  trees ", world.scenery.tree_count, "  rocks ", world.scenery.rock_count)
 		check(world.scenery.tree_count > 100, m.id + " has its forest")
+		if m.id == "neon":
+			check(world.city != null and world.city.stats.buildings > 300 and world.city.stats.colliders > 20, "neon builds its city", str(world.city.stats))
 		check(world.terrain.terrain != null, m.id + " terrain uses Terrain3D")
 		var race = Race.new()
 		root.add_child(race)

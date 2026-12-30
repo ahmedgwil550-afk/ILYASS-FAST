@@ -9,6 +9,7 @@ const Road := preload("res://scripts/road.gd")
 const Water := preload("res://scripts/water.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Vfx := preload("res://scripts/vfx.gd")
+const City := preload("res://scripts/city/city_generator.gd")
 
 var map_def: Dictionary
 var track
@@ -18,6 +19,7 @@ var road
 var water
 var scenery
 var vfx
+var city
 var probe: ReflectionProbe
 var build_ms := {}
 var _probe_anchor := Vector3(1.0e9, 0, 0)
@@ -47,7 +49,13 @@ func build(map_id: String) -> void:
 		water.add_ford(track, range_def)
 	if map_id == "coast":
 		water.add_sea(Terrain.SEA_LEVEL, 7000.0)
+	if map_id == "neon":
+		city = City.new()
+		add_child(city)
+		_timed("city", func(): city.build(track, "neon".hash()))
+		print("city ", city.stats)
 	scenery = Scenery.new()
+	scenery.city = city
 	add_child(scenery)
 	_timed("scenery", func(): scenery.build(track, terrain, map_def))
 	vfx = Vfx.new()
@@ -67,6 +75,8 @@ func build(map_id: String) -> void:
 func set_night(value: float) -> void:
 	atmosphere.set_night(value)
 	scenery.set_night(atmosphere.night)
+	if city:
+		city.set_night(atmosphere.night)
 
 ## keeps reflections, lamp lights and weather around the viewer
 func follow(focus: Vector3, forward: Vector3, delta: float) -> void:

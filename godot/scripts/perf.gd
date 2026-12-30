@@ -15,6 +15,7 @@ const PRESETS := [
 ]
 
 var enabled := true
+var disabled := PackedStringArray()   # test-only: effects switched off by name
 var target_fps := 60
 var preset := 0
 var blur_allowed := true
@@ -73,6 +74,9 @@ func _apply(key: String) -> void:
 			if device == null:
 				viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 				upscaler = "bilinear"
+			elif disabled.has("upscale"):
+				viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+				upscaler = "bilinear"
 			elif device.has_feature(RenderingDevice.SUPPORTS_METALFX_TEMPORAL):
 				viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 				upscaler = "MetalFX"
@@ -88,15 +92,15 @@ func _apply(key: String) -> void:
 			viewport.mesh_lod_threshold = [1.5, 2.6, 4.0][i]
 		"reflection":
 			if world and world.water:
-				world.water.reflections = i < 2
+				world.water.reflections = i < 2 and not disabled.has("mirror")
 				world.water.scale_factor = [0.34, 0.24, 0.2][i]
 		"volumetric":
 			if world and world.atmosphere:
-				world.atmosphere.env.volumetric_fog_enabled = i < 2
+				world.atmosphere.env.volumetric_fog_enabled = i < 2 and not disabled.has("volumetric")
 			RenderingServer.environment_set_volumetric_fog_volume_size([64, 48, 32][i], [48, 40, 32][i])
 		"ssao":
 			if world and world.atmosphere:
-				world.atmosphere.env.ssao_enabled = i < 2
+				world.atmosphere.env.ssao_enabled = i < 2 and not disabled.has("ssao")
 			RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if i == 0 else RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 1, 50.0, 300.0)
 		"shadows":
 			RenderingServer.directional_shadow_atlas_set_size([2048, 1536, 1024][i], true)

@@ -51,7 +51,15 @@ jobs:
         if: (!cancelled()) && steps.import.conclusion == 'success'
         run: |
           mkdir -p shots
-          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot --rendering-driver vulkan --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" > shots/render.log 2>&1 || echo "render exit $?" >> shots/render.log
+          # The runner has only a software Vulkan driver. If it crashes, switch
+          # heavy effects off step by step, and record which run got through.
+          : > shots/render.log
+          for plain in none upscale upscale,blur upscale,blur,effekseer upscale,blur,effekseer,volumetric,ssao,mirror; do
+            echo "=== render with plain=$plain" | tee -a shots/render.log
+            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot --rendering-driver vulkan --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$plain > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
+            cat /tmp/run.log >> shots/render.log
+            if grep -q "TOUR COMPLETE" /tmp/run.log; then break; fi
+          done
           tail -n 120 shots/render.log
           cp /tmp/import.log shots/import.log 2>/dev/null || true
           cp /tmp/tests.log shots/tests.log 2>/dev/null || true
@@ -72,5 +80,5 @@ jobs:
       - name: Fail if the render tour did not finish
         if: steps.import.conclusion == 'success'
         run: |
-          grep -q "TOUR COMPLETE" shots/render.log
-          if grep -E "SCRIPT ERROR|SHADER ERROR" shots/render.log; then exit 1; fi
+          grep -q "TOUR COMPLETE" /tmp/run.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" /tmp/run.log; then exit 1; fi

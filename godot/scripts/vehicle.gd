@@ -320,9 +320,15 @@ func _apply_body_forces(delta: float, forward: Vector3, up: Vector3, vel: Vector
 		apply_central_force(-up * speed * speed * 1.3)
 		var damping := 700.0 if drifting else 2600.0
 		apply_torque(up * (-angular_velocity.dot(up) * damping))
-		# stop a slide from turning into a spin
-		if speed > 8.0 and absf(slip_angle) > 0.75:
-			apply_torque(up * (-signf(slip_angle) * 9000.0 * (absf(slip_angle) - 0.75)))
+		# hold a big slide instead of letting it become a spin: past about 37
+		# degrees, bleed off the rotation that keeps widening it and pull the
+		# nose back towards the direction of travel
+		var over := absf(slip_angle) - 0.65
+		if speed > 8.0 and over > 0.0:
+			var yaw_rate := angular_velocity.dot(up)
+			if yaw_rate * slip_angle > 0.0:
+				angular_velocity -= up * yaw_rate * clampf(over / 0.35, 0.0, 1.0) * minf(1.0, delta * 30.0)
+			apply_torque(up * (-signf(slip_angle) * 14000.0 * over))
 	else:
 		var tilt := up.cross(Vector3.UP)
 		apply_torque(tilt * 5000.0 - angular_velocity * 900.0)

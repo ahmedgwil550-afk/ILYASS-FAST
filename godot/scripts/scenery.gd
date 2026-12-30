@@ -6,7 +6,7 @@ const Textures := preload("res://scripts/textures.gd")
 const TreeBuilder := preload("res://scripts/tree_builder.gd")
 const Rocks := preload("res://scripts/voxel_rocks.gd")
 const RockShader := preload("res://shaders/rock.gdshader")
-const BuildingShader := preload("res://shaders/building.gdshader")
+const CityGrid := preload("res://scripts/city/city_grid.gd")
 
 const CHUNK := 96.0
 const LAMP_SPACING := 46.0
@@ -15,6 +15,7 @@ const LIGHT_POOL := 8
 var track
 var terrain
 var map_def: Dictionary
+var city            # the neon city generator, when the map has one
 var trees
 var tree_count := 0
 var rock_count := 0
@@ -24,7 +25,6 @@ var _details: Array[MultiMeshInstance3D] = []
 var _lamps := PackedVector3Array()
 var _lamp_pool: Array[OmniLight3D] = []
 var _lamp_material: StandardMaterial3D
-var _building_material: ShaderMaterial
 var _night := 0.0
 var _draw_scale := 1.0
 var _pool_timer := 0.0
@@ -42,8 +42,6 @@ func build(track_ref, terrain_ref, definition: Dictionary) -> void:
 	_forest()
 	_ground_details()
 	_rocks()
-	if definition.id == "neon":
-		_city()
 	_lamp_posts()
 	_gantry()
 	_chevrons()
@@ -119,17 +117,20 @@ func _forest() -> void:
 	cluster.frequency = 0.012
 	var lists := {}
 	var placed := 0
-	var city: bool = map_def.id == "neon"
+	var urban: bool = map_def.id == "neon"
 	for attempt in range(wanted * 5):
 		if placed >= wanted:
 			break
 		var p: Vector3
-		if city:
+		if urban:
 			# two tidy rows of palms along the boulevard
 			var i := _rng.randi_range(0, track.count() - 1)
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
 			p = track.points[i] + track.rights[i] * side * (track.HALF_WIDTH + 4.6)
-			p.y -= 0.45
+			p.y = CityGrid.WALK_Y
+			# no palm in the middle of a side street
+			if city.network.covers(Vector2(p.x, p.z), 8.0):
+				continue
 		else:
 			p = _random_spot(track.HALF_WIDTH + 6.0, 150.0)
 			if cluster.get_noise_2d(p.x, p.z) < -0.05 and _rng.randf() < 0.85:
@@ -288,56 +289,6 @@ func _rocks() -> void:
 			if arch.get_surface_count() > 0:
 				_solid(arch, mi.transform)
 
-func _city() -> void:
-	_building_material = ShaderMaterial.new()
-	_building_material.shader = BuildingShader
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE
-	box.material = _building_material
-	var list: Array = []
-	var taken: Array = []
-	for attempt in range(2600):
-		if list.size() >= 330:
-			break
-		var p := _random_spot(track.HALF_WIDTH + 14.0, 190.0)
-		var width := _rng.randf_range(10.0, 24.0)
-		if not _clear_of_road(p, track.HALF_WIDTH + 6.0 + width * 0.75):
-			continue
-		var overlap := false
-		for other in taken:
-			if Vector2(p.x - other.x, p.z - other.y).length() < (width + other.z) * 0.7:
-				overlap = true
-				break
-		if overlap:
-			continue
-		var height := _rng.randf_range(12.0, 38.0) if _rng.randf() < 0.8 else _rng.randf_range(50.0, 95.0)
-		taken.append(Vector3(p.x, p.z, width))
-		var turned := Basis(Vector3.UP, _rng.randf_range(0, TAU)) * Basis.from_scale(Vector3(width, height, width))
-		var t := Transform3D(turned, p + Vector3(0, height * 0.5 - 1.0, 0))
-		list.append(t)
-		var occluder := OccluderInstance3D.new()
-		var solid := BoxOccluder3D.new()
-		solid.size = Vector3(width * 0.92, height * 0.95, width * 0.92)
-		occluder.occluder = solid
-		occluder.transform = Transform3D(Basis(turned.get_rotation_quaternion()), t.origin)
-		add_child(occluder)
-		_box_collider(Vector3(width, height, width), occluder.transform)
-	var chunks := _chunked(list)
-	for c in chunks:
-		_multi(box, chunks[c], _chunk_centre(chunks[c]), 0.0, 0.0, true)
-
-func _box_collider(size: Vector3, at: Transform3D) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	body.transform = at
-	add_child(body)
-
 func _lamp_posts() -> void:
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color(0.2, 0.21, 0.23)
@@ -364,7 +315,7 @@ func _lamp_posts() -> void:
 		var i: int = track.index_of(s)
 		var right: Vector3 = track.rights[i]
 		var p: Vector3 = track.at(s, side * (track.HALF_WIDTH + 3.9))
-		p.y -= 0.4
+		p.y = CityGrid.WALK_Y if city else p.y - 0.4
 		if terrain.distance_to_road(p.x, p.z) > track.HALF_WIDTH + 1.5:
 			# the arm (local -X) reaches back over the road
 			var x := right * side
@@ -506,8 +457,6 @@ func _occluder() -> void:
 func set_night(night: float) -> void:
 	_night = night
 	_lamp_material.emission_energy_multiplier = night * 7.0
-	if _building_material:
-		_building_material.set_shader_parameter("night", night)
 	for material in trees.materials:
 		material.set_shader_parameter("glow", smoothstep(0.45, 1.0, night))
 

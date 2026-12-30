@@ -85,9 +85,11 @@ func _chunk(first: int, rows: int, shoulder: Material) -> void:
 		[[-hw, 0.025, 0.0], [-hw * 0.5, 0.03, 0.0], [0.0, 0.035, 0.0], [hw * 0.5, 0.03, 0.0], [hw, 0.025, 0.0]],
 		[[hw, 0.025, 1.0], [hw + 1.1, 0.075, 1.0]],
 	]
+	# the city is flat, so its shoulders only dip just under the pavement
+	var verge := -0.14 if track.def.id == "neon" else -0.56
 	var side_strips := [
-		[[-hw - 3.0, -0.56, 0.0], [-hw - 1.1, 0.075, 0.0]],
-		[[hw + 1.1, 0.075, 0.0], [hw + 3.0, -0.56, 0.0]],
+		[[-hw - 3.0, verge, 0.0], [-hw - 1.1, 0.075, 0.0]],
+		[[hw + 1.1, 0.075, 0.0], [hw + 3.0, verge, 0.0]],
 	]
 	var mesh := ArrayMesh.new()
 	var faces: Array = []
