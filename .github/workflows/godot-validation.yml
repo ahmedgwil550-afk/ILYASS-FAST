@@ -2,31 +2,157 @@ name: Godot 4 validation
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Install Node.js for legacy regression suite
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run existing WebGL regression tests
+      - name: Run legacy WebGL regression tests
         run: node --test tests/*.test.js
-      - name: Download Godot 4.8 stable
+      - name: Install Godot 4.8 and a software Vulkan driver
         run: |
-          curl -L --fail --retry 3 \
-            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
-            -o /tmp/godot.zip
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri vulkan-validationlayers fonts-dejavu-core > /dev/null
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
-          chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
-      - name: Import project and parse GDScript
-        run: /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64 --headless --editor --path godot --quit
+          echo "GODOT=/tmp/godot-bin/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Fetch vehicles and add-ons
+        run: |
+          bash scripts/fetch_vehicle_assets.sh
+          bash scripts/fetch_addons.sh
+      - name: Import the project
+        id: import
+        run: |
+          set -o pipefail
+          "$GODOT" --headless --path godot --import > /tmp/import1.log 2>&1 || true
+          "$GODOT" --headless --path godot --import 2>&1 | tee /tmp/import.log
+          # load every script on its own, so all parse errors show in one run
+          timeout 600 "$GODOT" --headless --path godot --script res://tests/check_scripts.gd 2>&1 | tee -a /tmp/import.log
+          grep -q "SCRIPT CHECK: 0 broken" /tmp/import.log
+          if grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" /tmp/import.log; then exit 1; fi
+      - name: Run game tests
+        run: |
+          set -o pipefail
+          timeout 900 "$GODOT" --headless --path godot --script res://tests/run_tests.gd 2>&1 | tee /tmp/tests.log
+          if grep -E "SCRIPT ERROR|Parse Error" /tmp/tests.log; then exit 1; fi
+          grep -q "RESULT: 0 failures" /tmp/tests.log
+      - name: Render every map and take screenshots
+        if: (!cancelled()) && steps.import.conclusion == 'success'
+        run: |
+          mkdir -p shots
+          # The runner has no GPU, only software drivers. If one crashes, switch
+          # parts off step by step and record which run got through.
+          run() { # driver-args plain
+            echo "=== render with $1 plain=$2" | tee -a shots/render.log
+            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $1 --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$2 > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
+            cat /tmp/run.log >> shots/render.log
+            grep -q "TOUR COMPLETE" /tmp/run.log
+          }
+          : > shots/render.log
+          VK="--rendering-driver vulkan"
+          # one short run with the validation layer, to name what goes wrong
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $VK --gpu-validation --audio-driver Dummy --resolution 640x296 -- --shots=/tmp/check > /tmp/validation.log 2>&1 || true
+          grep -E -m 40 -i "VUID|validation|^ERROR|handle_crash|world " /tmp/validation.log > shots/validation.log || true
+          everything=terrain,particles,decal,probe,occlusion,multimesh,shadows,glow,fog,upscale,blur,effekseer,volumetric,ssao,mirror
+          # Terrain3D's shader is known to crash this software driver; the Metal
+          # job below draws it on a real graphics stack
+          run "$VK" none \
+            || run "$VK" terrain \
+            || run "$VK" particles,decal,probe \
+            || run "$VK" occlusion,multimesh \
+            || run "$VK" shadows,glow,fog,ssao,volumetric,upscale,blur,effekseer,mirror \
+            || run "$VK" $everything \
+            || run "$VK --rendering-method mobile" upscale,blur \
+            || run "--rendering-driver opengl3" blur,effekseer \
+            || true
+          tail -n 120 shots/render.log
+          cp /tmp/import.log shots/import.log 2>/dev/null || true
+          cp /tmp/tests.log shots/tests.log 2>/dev/null || true
+      - name: Publish screenshots to a branch
+        if: (!cancelled()) && github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p shots
+          cp /tmp/import.log /tmp/tests.log shots/ 2>/dev/null || true
+          cd shots
+          git init -q -b ci-screenshots
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Screenshots from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" ci-screenshots
+      - name: Fail if the render tour did not finish
+        if: steps.import.conclusion == 'success'
+        run: |
+          grep -q "TOUR COMPLETE" /tmp/run.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR|BLACK FRAME" /tmp/run.log; then exit 1; fi
+
+  metal:
+    # iOS draws with Metal, so the same tour also runs on a Mac with Metal
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8
+        run: |
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-app
+          echo "GODOT=/tmp/godot-app/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Fetch vehicles and add-ons
+        run: |
+          bash scripts/fetch_vehicle_assets.sh
+          bash scripts/fetch_addons.sh
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path godot --import > /tmp/import1.log 2>&1 || true
+          "$GODOT" --headless --path godot --import > /tmp/import.log 2>&1 || true
+          tail -n 20 /tmp/import.log
+      - name: Render every map with Metal
+        run: |
+          mkdir -p shots
+          run() { # plain
+            echo "=== metal render plain=$1" | tee -a shots/render.log
+            "$GODOT" --path godot --rendering-driver metal --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$1 > /tmp/run.log 2>&1 &
+            pid=$!
+            # macOS has no timeout(1): stop a hung run after 15 minutes
+            ( sleep 900; kill -9 $pid ) > /dev/null 2>&1 &
+            watchdog=$!
+            wait $pid || echo "render exit $?" >> /tmp/run.log
+            kill $watchdog 2>/dev/null || true
+            cat /tmp/run.log >> shots/render.log
+            grep -q "TOUR COMPLETE" /tmp/run.log
+          }
+          : > shots/render.log
+          if run none; then echo "METAL: everything drawn" >> shots/render.log; else run terrain || true; fi
+          grep -E "METAL|=== |ground:|TOUR|exit|BRIGHTNESS|BLACK|^SHOT" shots/render.log
+          grep "^ERROR" shots/render.log | sort | uniq -c | sort -rn | head -n 15
+      - name: Publish Metal screenshots to a branch
+        if: (!cancelled())
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b ci-screenshots-metal
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Metal screenshots from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" ci-screenshots-metal
+      - name: Fail if Terrain3D could not be drawn
+        run: |
+          grep -q "METAL: everything drawn" shots/render.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR|BLACK FRAME" shots/render.log; then exit 1; fi
+

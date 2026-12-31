@@ -1,29 +1,52 @@
-#!/bin/bash
-# Builds dist/ILYASS-FAST.ipa on macOS. The app is ad-hoc signed:
-# Sideloadly or AltStore re-signs it with your own Apple ID on install.
+#!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 
-APP=dist/Payload/ILYASSFAST.app
-rm -rf dist/Payload dist/ILYASS-FAST.ipa
-mkdir -p "$APP"
+GODOT_BIN="${GODOT_BIN:-}"
+if [[ -z "$GODOT_BIN" || ! -x "$GODOT_BIN" ]]; then
+  echo "GODOT_BIN must point to the Godot 4.8 editor executable." >&2
+  exit 1
+fi
+command -v xcodebuild >/dev/null || { echo "Xcode command line tools are required." >&2; exit 1; }
 
-xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
-  -O -parse-as-library -module-name ILYASSFAST ios/App.swift -o "$APP/ILYASSFAST"
-cp ios/Info.plist "$APP/Info.plist"
-cp -R web "$APP/web"
-printf 'APPL????' > "$APP/PkgInfo"
+# The iOS package must contain the Godot game, not the old WebGL wrapper.
+bash scripts/fetch_vehicle_assets.sh
+bash scripts/fetch_addons.sh
+# import twice: the first pass registers the native add-ons, the second uses them
+"$GODOT_BIN" --headless --path godot --import || true
+"$GODOT_BIN" --headless --path godot --import
 
-WORK=$(mktemp -d)
-mkdir -p "$WORK/Assets.xcassets/AppIcon.appiconset"
-cp ios/icon-1024.png "$WORK/Assets.xcassets/AppIcon.appiconset/"
-cat > "$WORK/Assets.xcassets/AppIcon.appiconset/Contents.json" <<'JSON'
-{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
-JSON
-xcrun actool "$WORK/Assets.xcassets" --compile "$APP" --platform iphoneos --minimum-deployment-target 16.0 \
-  --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist "$WORK/icons.plist" >/dev/null
-/usr/libexec/PlistBuddy -c "Merge $WORK/icons.plist" "$APP/Info.plist"
+mkdir -p dist
+rm -rf dist/ios-export dist/derived dist/Payload dist/ILYASS-FAST.ipa
+mkdir -p dist/ios-export
+# The preset writes the Xcode project only; Xcode then builds it unsigned and
+# Sideloadly / AltStore sign the IPA with the player's own Apple ID.
+"$GODOT_BIN" --headless --path godot --export-release "iOS" "$ROOT/dist/ios-export/ILYASS-FAST-ios"
 
-codesign --force --sign - "$APP"
-(cd dist && zip -qry ILYASS-FAST.ipa Payload)
+XCODEPROJ="$(find "$ROOT/dist/ios-export" -maxdepth 4 -type d -name '*.xcodeproj' -print -quit)"
+if [[ -z "$XCODEPROJ" ]]; then
+  echo "Godot iOS export did not produce an Xcode project." >&2
+  find "$ROOT/dist/ios-export" -maxdepth 4 -print >&2
+  exit 1
+fi
+SCHEME="$(basename "$XCODEPROJ" .xcodeproj)"
+
+xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' \
+  -derivedDataPath "$ROOT/dist/derived" \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+APP_PATH="$(find "$ROOT/dist/derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)"
+if [[ -z "$APP_PATH" ]]; then
+  echo "Xcode completed without producing an iOS app bundle." >&2
+  exit 1
+fi
+mkdir -p dist/Payload
+cp -R "$APP_PATH" dist/Payload/
+(cd dist && /usr/bin/zip -qry ILYASS-FAST.ipa Payload)
+test -s dist/ILYASS-FAST.ipa
+echo "Unsigned Godot iOS package created:"
 ls -lh dist/ILYASS-FAST.ipa
+# what went into the app: binary, game pack and native add-on libraries
+ls -lhR "$APP_PATH" | head -60
