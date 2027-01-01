@@ -1,0 +1,16 @@
+      /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+Found manifest file /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json (file version 1.2.0)
+Loading layer library libVkLayer_khronos_validation.so
+Insert instance layer "VK_LAYER_KHRONOS_validation" (/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+   VK_LAYER_KHRONOS_validation
+           Manifest: /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+           Library:  /usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so
+vkCreateInstance(): Khronos Validation Layer Active:
+Inserted device layer "VK_LAYER_KHRONOS_validation" (/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+   VK_LAYER_KHRONOS_validation
+           Manifest: /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json
+           Library:  /usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so
+vkCreateDevice(): Cannot open shader validation cache at /home/runner/.cache/shader_validation_cache-1001.bin for reading (it may not exist yet)
+world atlas built { "sky": 112, "terrain": 1624, "road": 1197, "scenery": 1464, "trackside": 4, "effects": 4501 }
+ERROR: /root: The caller thread can't call the function `propagate_notification()` on this node. Use `call_deferred()` or `call_deferred_thread_group()` instead.
+handle_crash: Program crashed with signal 11

@@ -1,0 +1,160 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS  Jolt Physics is the 3D engine  
+PASS  add-on class Terrain3D  
+PASS  add-on class VoxelBuffer  
+PASS  add-on class VoxelMesherTransvoxel  
+PASS  add-on class EffekseerEmitter3D  
+PASS  tyre grip peaks then falls (drift)  
+PASS  a short brake tap does not select reverse  
+PASS  holding the brake while stopped selects reverse  
+PASS  gas leaves reverse  
+PASS  automatic shifting  
+PASS  rain lap is long  3891 m
+PASS  rain loop is closed  
+PASS  rain projection is accurate  0.06 m
+PASS  rain road never crosses itself  158 m
+PASS  atlas lap is long  4076 m
+PASS  atlas loop is closed  
+PASS  atlas projection is accurate  0.07 m
+PASS  atlas road never crosses itself  158 m
+PASS  coast lap is long  4472 m
+PASS  coast loop is closed  
+PASS  coast projection is accurate  0.06 m
+PASS  coast road never crosses itself  159 m
+PASS  neon lap is long  3701 m
+PASS  neon loop is closed  
+PASS  neon projection is accurate  0.06 m
+PASS  neon road never crosses itself  157 m
+PASS  desert lap is long  4594 m
+PASS  desert loop is closed  
+PASS  desert projection is accurate  0.06 m
+PASS  desert road never crosses itself  158 m
+      city plan took 412 ms
+PASS  city: a grid of intersections  269
+PASS  city: streets reach the circuit  88
+PASS  city: every intersection connects to the circuit  269 of 269
+PASS  city: no street stops short of the circuit  0 loose ends
+PASS  city: side streets stay off the race road  10.4 m
+PASS  city: pavements stay off the race road  11.0 m
+PASS  city: the boulevard has its pavements  1422
+PASS  city: blocks are built up  819 buildings
+PASS  city: no wall crowds the circuit  16.0 m
+PASS  city: buildings stay off streets and pavements  0 outside their block
+PASS  city: buildings do not overlap  0
+PASS  city: buildings stand on the ground  0 without footing, 0 floating parts
+PASS  city: four districts  ["residential", "industrial", "neon", "downtown"]
+PASS  city: lamps and street barriers  956 lamps, 88 barriers
+PASS  buying an upgrade  
+PASS  buying a car  
+PASS  career survives a save and load  
+PASS  upgrades change the car  
+PASS  wheel centre is straight  
+PASS  sliding right steers right at once  
+PASS  sliding left steers left at once  
+PASS  touching the right side steers right  
+PASS  rolling the rim turns the wheel  
+PASS  the dashboard covers the whole screen  (1280.0, 1280.0) of (1280.0, 1280.0)
+PASS  menus cover the whole screen  (1280.0, 1280.0)
+PASS  the map is clear of every button  []
+PASS  no two buttons overlap  []
+PASS  gas pedal outline stays in its button  30 points
+PASS  brake pedal outline stays in its button  16 points
+PASS  clutch pedal outline stays in its button  30 points
+PASS  the tachometer is clear of every button  []
+PASS  the nitro bottle can be filled  
+PASS  first start tries Terrain3D  
+PASS  a device that drew it keeps it  
+PASS  a start that never finished falls back  
+PASS  and stays on the fallback  
+PASS  an update tries again  
+PASS  mercedes model was imported  
+PASS  mercedes has four separate spinning wheels  4
+PASS  mercedes is car sized and points forward  (2.031514, 1.228031, 4.599999)
+PASS  mercedes lamps sit on the front and back of the body  [2.16731524467468, 2.15158939361572, 2.27187585830688, 2.26831293106079, -2.0725200176239, -2.0725200176239]
+PASS  ford model was imported  
+PASS  ford has four separate spinning wheels  4
+PASS  ford is car sized and points forward  (2.078427, 1.687694, 4.6)
+PASS  ford lamps sit on the front and back of the body  [2.20110511779785, 2.18909692764282, 2.29408025741577, 2.29408025741577, -1.94761228561401, -1.92883920669556]
+PASS  bugatti model was imported  
+PASS  bugatti has four separate spinning wheels  4
+PASS  bugatti is car sized and points forward  (2.109416, 1.25886, 4.6)
+PASS  bugatti lamps sit on the front and back of the body  [1.87545490264893, 1.91470098495483, 1.95750463008881, 1.96063709259033, -1.84924173355103, -1.88157427310944]
+PASS  rests on four wheels  grounded=4 y=0.45
+PASS  ride height  0.454
+PASS  accelerates  26.0 m/s gear 2
+PASS  steering right turns right, quickly  0.39
+PASS  stays upright in a corner  
+PASS  brakes  22.9 -> 8.9
+PASS  keeps braking to reverse  gear -1 v -9.9
+PASS  gas drives forward again  
+PASS  handbrake starts a drift  max slip 0.84
+PASS  a drift does not become a full spin  max slip 0.84
+PASS  grip comes back after the drift  -0.13
+PASS  clutch lets the engine rev free  7800
+PASS  releasing the clutch gives a kick  
+PASS  nitro burns its charge  
+ground: Terrain3D
+      rain build ms { "sky": 95, "terrain": 1557, "road": 788, "scenery": 309, "trackside": 11, "effects": 52 } total 2836  trees 1700  rocks 0
+PASS  rain has its forest  
+PASS  rain terrain uses Terrain3D  
+PASS  rain road mirrors only when wet  
+PASS  rain circuit has its advertising boards  214
+ERROR: Terrain3D#3011:_grab_camera:169: Cannot find clipmap target or active camera. LODs won't be updated. Set manually with set_clipmap_target() or set_camera()
+   at: push_error (core/variant/variant_utility.cpp:1024)
+PASS  rain cars stay on the road  6 of 6
+PASS  rain cars are racing  6 of 6
+PASS  rain entering the ford splashes  
+ground: Terrain3D
+      atlas build ms { "sky": 94, "terrain": 1243, "road": 154, "scenery": 427, "trackside": 3, "effects": 12 } total 1957  trees 1500  rocks 220
+PASS  atlas has its forest  
+PASS  atlas terrain uses Terrain3D  
+PASS  atlas road mirrors only when wet  
+ERROR: Terrain3D#7860:_grab_camera:169: Cannot find clipmap target or active camera. LODs won't be updated. Set manually with set_clipmap_target() or set_camera()
+   at: push_error (core/variant/variant_utility.cpp:1024)
+PASS  atlas cars stay on the road  6 of 6
+PASS  atlas cars are racing  6 of 6
+PASS  atlas entering the ford splashes  
+ground: Terrain3D
+      coast build ms { "sky": 93, "terrain": 1331, "road": 158, "scenery": 359, "trackside": 2, "effects": 13 } total 1980  trees 1100  rocks 220
+PASS  coast has its forest  
+PASS  coast terrain uses Terrain3D  
+PASS  coast road mirrors only when wet  
+ERROR: Terrain3D#5790:_grab_camera:169: Cannot find clipmap target or active camera. LODs won't be updated. Set manually with set_clipmap_target() or set_camera()
+   at: push_error (core/variant/variant_utility.cpp:1024)
+PASS  coast cars stay on the road  6 of 6
+PASS  coast cars are racing  6 of 6
+PASS  coast entering the ford splashes  
+WARNING: Terrain3DData#8170:import_images:1141: No heights > 2m detected. Are you importing a normalized (0-1) heightmap? Scale it 300-500x
+     at: push_warning (core/variant/variant_utility.cpp:1034)
+     GDScript backtrace (most recent call first):
+         [0] _build_terrain3d (res://scripts/terrain.gd:340)
+         [1] build (res://scripts/terrain.gd:53)
+         [2] <anonymous lambda> (res://scripts/world.gd:43)
+         [3] _timed (res://scripts/world.gd:31)
+         [4] build (res://scripts/world.gd:43)
+         [5] _maps (res://tests/run_tests.gd:287)
+ground: Terrain3D
+city { "buildings": 819, "junctions": 269, "streets": 448, "stubs": 88, "districts": { "residential": 248, "industrial": 62, "neon": 485, "downtown": 24 }, "meshes": 409, "colliders": 341, "occluders": 414 }
+      neon build ms { "sky": 94, "terrain": 1307, "road": 238, "city": 577, "scenery": 35, "trackside": 17, "effects": 13 } total 2304  trees 160  rocks 0
+PASS  neon has its forest  
+PASS  neon builds its city  { "buildings": 819, "junctions": 269, "streets": 448, "stubs": 88, "districts": { "residential": 248, "industrial": 62, "neon": 485, "downtown": 24 }, "meshes": 409, "colliders": 341, "occluders": 414 }
+PASS  neon terrain uses Terrain3D  
+PASS  neon road mirrors only when wet  
+PASS  neon has billboards, footbridges and holograms  28 8
+ERROR: Terrain3D#5167:_grab_camera:169: Cannot find clipmap target or active camera. LODs won't be updated. Set manually with set_clipmap_target() or set_camera()
+   at: push_error (core/variant/variant_utility.cpp:1024)
+PASS  neon cars stay on the road  6 of 6
+PASS  neon cars are racing  6 of 6
+PASS  neon entering the ford splashes  
+ground: Terrain3D
+      desert build ms { "sky": 94, "terrain": 1601, "road": 146, "scenery": 523, "trackside": 2, "effects": 13 } total 2402  trees 420  rocks 220
+PASS  desert has its forest  
+PASS  desert terrain uses Terrain3D  
+PASS  desert road mirrors only when wet  
+ERROR: Terrain3D#4456:_grab_camera:169: Cannot find clipmap target or active camera. LODs won't be updated. Set manually with set_clipmap_target() or set_camera()
+   at: push_error (core/variant/variant_utility.cpp:1024)
+PASS  desert cars stay on the road  6 of 6
+PASS  desert cars are racing  6 of 6
+PASS  desert entering the ford splashes  
+RESULT: 0 failures of 126 checks
