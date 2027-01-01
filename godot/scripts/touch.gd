@@ -354,10 +354,17 @@ func _steering_wheel() -> void:
 static func rev_angle(thousands: float) -> float:
 	return deg_to_rad(115.0 + 255.0 * clampf(thousands / 8.0, 0.0, 1.0))
 
+const DIAL_R := 76.0
+
+## between the wheel and the car, so the road and the car stay in view
+func dial_rect() -> Rect2:
+	var c := Vector2(_wheel.x + WHEEL_R + 106.0, size.y - 86.0 - _inset.y * 0.6)
+	return Rect2(c - Vector2.ONE * DIAL_R, Vector2.ONE * DIAL_R * 2.0)
+
 func _dashboard() -> void:
 	var car = race.player
-	var c := Vector2(size.x * 0.5, size.y - 86 - _inset.y * 0.6)
-	var radius := 76.0
+	var c := dial_rect().get_center()
+	var radius := DIAL_R
 	draw_circle(c, radius + 4.0, Color(0.05, 0.06, 0.08, 0.34), true, -1.0, true)
 	for i in range(41):
 		var dir := Vector2.from_angle(rev_angle(i * 0.2))

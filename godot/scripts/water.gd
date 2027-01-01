@@ -102,7 +102,13 @@ func add_ford(track, range_def: Array) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	_register(mi, _material(0.0, 0.22), level, track.at((a + b) * 0.5), (b - a) * 0.5 + 11.0)
+	var mat := _material(0.0, 0.22)
+	if track.def.get("wet", false):
+		# on a road already awash, a ford is only a deeper, clearer sheet
+		mat.set_shader_parameter("ripple", 0.07)
+		mat.set_shader_parameter("foam_amount", 0.05)
+		mat.set_shader_parameter("opacity", 0.4)
+	_register(mi, mat, level, track.at((a + b) * 0.5), (b - a) * 0.5 + 11.0)
 
 func add_sea(level: float, size: float) -> void:
 	var plane := PlaneMesh.new()

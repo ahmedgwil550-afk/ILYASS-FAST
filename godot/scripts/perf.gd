@@ -10,7 +10,7 @@ const BUDGET := {"reflection": 2.2, "volumetric": 1.8, "ssao": 1.4, "shadows": 3
 ## relative cost of each level of an effect
 const WEIGHT := [1.0, 0.55, 0.0]
 const PRESETS := [
-	{"resolution": 0, "reflection": 0, "volumetric": 0, "ssao": 0, "shadows": 0, "motion_blur": 0, "distance": 0, "particles": 0},
+	{"resolution": 1, "reflection": 0, "volumetric": 0, "ssao": 0, "shadows": 0, "motion_blur": 0, "distance": 0, "particles": 0},
 	{"resolution": 2, "reflection": 1, "volumetric": 1, "ssao": 1, "shadows": 1, "motion_blur": 1, "distance": 0, "particles": 1},
 	{"resolution": 3, "reflection": 2, "volumetric": 2, "ssao": 1, "shadows": 2, "motion_blur": 2, "distance": 1, "particles": 2},
 ]

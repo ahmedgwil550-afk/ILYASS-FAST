@@ -108,7 +108,7 @@ func _particles(amount: int, lifetime: float, explosive: float, mesh: Mesh, dire
 ## dust, smoke, spray and nitro flames that ride along with a car
 func attach(car, full: bool) -> void:
 	var wet := _wet()
-	var dust_color: Color = {"rain": Color(0.86, 0.89, 0.93, 0.26), "atlas": Color(0.92, 0.95, 1.0, 0.55), "coast": Color(0.87, 0.78, 0.6, 0.45), "neon": Color(0.72, 0.77, 0.88, 0.22), "desert": Color(0.82, 0.6, 0.37, 0.55)}[map_id]
+	var dust_color: Color = {"rain": Color(0.84, 0.87, 0.91, 0.22), "atlas": Color(0.92, 0.95, 1.0, 0.55), "coast": Color(0.87, 0.78, 0.6, 0.45), "neon": Color(0.6, 0.66, 0.8, 0.15), "desert": Color(0.82, 0.6, 0.37, 0.55)}[map_id]
 	var rig := {"car": car, "full": full}
 	var dust := _particles(48 if full else 16, 1.1, 0.0, _sprite(dust_color, false), Vector3(0, 0.55, 1), 24.0, Vector2(1.0, 3.5), Vector3(0, 0.25, 0), Vector2(0.8, 1.7))
 	(dust.process_material as ParticleProcessMaterial).scale_curve = _grow(0.4, 2.4)
@@ -142,6 +142,10 @@ func attach(car, full: bool) -> void:
 	spray.emitting = false
 	car.add_child(spray)
 	rig.spray = spray
+	if wet:  # at speed the rain spray is a fine drizzle, not clumps
+		var drizzle := _sprite(Color(0.8, 0.86, 0.95, 0.34), false)
+		drizzle.size = Vector2(0.09, 0.09)
+		spray.draw_pass_1 = drizzle
 	var flames: Array = []
 	for x in [-0.4, 0.4]:
 		var flame := _particles(26, 0.2, 0.0, _sprite(Color(0.35, 0.65, 1.0, 0.9), true), Vector3(0, 0, 1), 7.0, Vector2(7.0, 11.0), Vector3.ZERO, Vector2(0.25, 0.5))
@@ -223,8 +227,8 @@ func _build_weather() -> void:
 		(_weather.process_material as ParticleProcessMaterial).turbulence_enabled = true
 	elif _wet():
 		var day := map_id == "rain"
-		mesh = _sprite(Color(0.88, 0.91, 0.96, 0.42) if day else Color(0.65, 0.75, 1.0, 0.36), not day)
-		mesh.size = Vector2(0.018, 0.95)
+		mesh = _sprite(Color(0.9, 0.93, 0.98, 0.58) if day else Color(0.65, 0.75, 1.0, 0.48), not day)
+		mesh.size = Vector2(0.022, 1.15)
 		var drop := mesh.material as StandardMaterial3D
 		drop.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 		drop.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

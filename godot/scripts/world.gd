@@ -78,7 +78,7 @@ func build(map_id: String) -> void:
 	probe.intensity = 0.85
 	add_child(probe)
 	if map_id == "neon":
-		set_night(0.8)
+		set_night(0.95)
 
 func set_night(value: float) -> void:
 	atmosphere.set_night(value)

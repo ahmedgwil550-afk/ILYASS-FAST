@@ -146,6 +146,12 @@ func _screen_layout() -> void:
 		for point in path:
 			inside = inside and hud._rects[kind].grow(0.5).has_point(point)
 		check(inside, kind + " pedal outline stays in its button", "%d points" % path.size())
+	var gauge := hud.dial_rect()
+	var under: Array = []
+	for key in hud._rects:
+		if hud._rects[key].intersects(gauge):
+			under.append(key)
+	check(under.is_empty(), "the tachometer is clear of every button", str(under))
 	var bottle := Touch.bottle_shape(Vector2.ZERO, 54.0)
 	check(not Geometry2D.triangulate_polygon(bottle).is_empty(), "the nitro bottle can be filled")
 	layer.queue_free()

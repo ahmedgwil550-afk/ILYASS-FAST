@@ -12,7 +12,7 @@ const LOOKS := {
 	"coast": {"top": Color(0.05, 0.36, 0.82), "horizon": Color(0.66, 0.87, 0.96), "sun": Color(1.0, 0.93, 0.8), "fog": Color(0.66, 0.83, 0.92),
 		"density": 0.0008, "height": -4.0, "height_density": 0.03, "cloud": 0.4, "sat": 1.14, "contrast": 1.06, "ground": Color(0.3, 0.36, 0.36), "azimuth": 2.3},
 	"neon": {"top": Color(0.05, 0.04, 0.2), "horizon": Color(0.45, 0.16, 0.42), "sun": Color(1.0, 0.55, 0.45), "fog": Color(0.2, 0.14, 0.3),
-		"density": 0.0034, "height": 6.0, "height_density": 0.025, "cloud": 0.52, "sat": 1.12, "contrast": 1.1, "ground": Color(0.06, 0.05, 0.08), "azimuth": 4.1},
+		"density": 0.0038, "height": 6.0, "height_density": 0.025, "night_fog": Color(0.085, 0.095, 0.16), "cloud": 0.52, "sat": 1.12, "contrast": 1.1, "ground": Color(0.06, 0.05, 0.08), "azimuth": 4.1},
 	"desert": {"top": Color(0.2, 0.42, 0.74), "horizon": Color(0.95, 0.77, 0.56), "sun": Color(1.0, 0.86, 0.66), "fog": Color(0.9, 0.7, 0.5),
 		"density": 0.001, "height": 0.0, "height_density": 0.012, "cloud": 0.24, "sat": 1.08, "contrast": 1.1, "ground": Color(0.5, 0.34, 0.2), "azimuth": 5.4},
 }
@@ -148,7 +148,7 @@ func set_night(value: float, force := false) -> void:
 	env.ambient_light_energy = lerpf(1.0, 0.9, dark)
 	env.tonemap_exposure = lerpf(lerpf(1.0, 1.05, dusk), 1.3, dark)
 	var fog: Color = look.fog
-	fog = fog.lerp(Color(0.82, 0.45, 0.3), warm * 0.7).lerp(Color(0.025, 0.04, 0.085), dark)
+	fog = fog.lerp(Color(0.82, 0.45, 0.3), warm * 0.7).lerp(look.get("night_fog", Color(0.025, 0.04, 0.085)), dark)
 	env.fog_light_color = fog
 	env.fog_light_energy = lerpf(1.0, 0.8, dark)
 	mirror_env.fog_light_color = fog
