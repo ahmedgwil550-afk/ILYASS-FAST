@@ -96,8 +96,12 @@ func _apply(key: String) -> void:
 			viewport.mesh_lod_threshold = [1.5, 2.6, 4.0][i]
 		"reflection":
 			if world and world.water:
-				world.water.reflections = i < 2 and not disabled.has("mirror")
-				world.water.scale_factor = [0.34, 0.24, 0.2][i]
+				# a wet road keeps its mirror at the lowest level, just smaller
+				# and seeing less far
+				var wet: bool = world.water.road_material != null
+				world.water.reflections = (i < 2 or wet) and not disabled.has("mirror")
+				world.water.scale_factor = [0.34, 0.24, 0.16 if wet else 0.2][i]
+				world.water.reach = [600.0, 420.0, 220.0][i]
 		"volumetric":
 			if world and world.atmosphere:
 				world.atmosphere.env.volumetric_fog_enabled = i < 2 and not disabled.has("volumetric") \

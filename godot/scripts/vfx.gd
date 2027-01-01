@@ -17,6 +17,8 @@ var _splash_next := 0
 var _emitters := {}
 var _ratio := 1.0
 
+const MIRROR_HIDDEN := 4   # the water layer: not drawn in mirrors or probes
+
 const EFFECTS := {
 	"nitro": "res://effects/effect-materials/ef_fire02.efkefc",
 	"hit": "res://effects/effect-materials/ef_parts_hit01.efkefc",
@@ -105,7 +107,8 @@ func _particles(amount: int, lifetime: float, explosive: float, mesh: Mesh, dire
 
 ## dust, smoke, spray and nitro flames that ride along with a car
 func attach(car, full: bool) -> void:
-	var dust_color: Color = {"atlas": Color(0.92, 0.95, 1.0, 0.55), "coast": Color(0.87, 0.78, 0.6, 0.45), "neon": Color(0.6, 0.65, 0.75, 0.28), "desert": Color(0.82, 0.6, 0.37, 0.55)}[map_id]
+	var wet := _wet()
+	var dust_color: Color = {"rain": Color(0.84, 0.87, 0.91, 0.22), "atlas": Color(0.92, 0.95, 1.0, 0.55), "coast": Color(0.87, 0.78, 0.6, 0.45), "neon": Color(0.6, 0.66, 0.8, 0.15), "desert": Color(0.82, 0.6, 0.37, 0.55)}[map_id]
 	var rig := {"car": car, "full": full}
 	var dust := _particles(48 if full else 16, 1.1, 0.0, _sprite(dust_color, false), Vector3(0, 0.55, 1), 24.0, Vector2(1.0, 3.5), Vector3(0, 0.25, 0), Vector2(0.8, 1.7))
 	(dust.process_material as ParticleProcessMaterial).scale_curve = _grow(0.4, 2.4)
@@ -113,6 +116,15 @@ func attach(car, full: bool) -> void:
 	(dust.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(0.95, 0.05, 0.2)
 	dust.position = Vector3(0, -0.25, 2.0)
 	dust.emitting = false
+	if wet:  # a wall of spray thrown up by the tyres
+		dust.amount = 90 if full else 30
+		dust.lifetime = 1.0
+		var mist: ParticleProcessMaterial = dust.process_material
+		mist.direction = Vector3(0, 0.42, 1)
+		mist.initial_velocity_min = 2.0
+		mist.initial_velocity_max = 6.5
+		mist.gravity = Vector3(0, -0.9, 0)
+		mist.scale_curve = _grow(0.35, 3.0)
 	car.add_child(dust)
 	rig.dust = dust
 	var smoke := _particles(40 if full else 12, 0.9, 0.0, _sprite(Color(0.85, 0.85, 0.88, 0.4), false), Vector3(0, 1, 0.6), 35.0, Vector2(0.5, 2.0), Vector3(0, 0.9, 0), Vector2(0.5, 1.1))
@@ -130,6 +142,10 @@ func attach(car, full: bool) -> void:
 	spray.emitting = false
 	car.add_child(spray)
 	rig.spray = spray
+	if wet:  # at speed the rain spray is a fine drizzle, not clumps
+		var drizzle := _sprite(Color(0.8, 0.86, 0.95, 0.34), false)
+		drizzle.size = Vector2(0.09, 0.09)
+		spray.draw_pass_1 = drizzle
 	var flames: Array = []
 	for x in [-0.4, 0.4]:
 		var flame := _particles(26, 0.2, 0.0, _sprite(Color(0.35, 0.65, 1.0, 0.9), true), Vector3(0, 0, 1), 7.0, Vector2(7.0, 11.0), Vector3.ZERO, Vector2(0.25, 0.5))
@@ -165,7 +181,7 @@ func _build_skids() -> void:
 	normal.generate_mipmaps()
 	mask.generate_mipmaps()
 	var material := StandardMaterial3D.new()
-	var tint: Color = {"atlas": Color(0.3, 0.38, 0.52, 0.6), "coast": Color(0.07, 0.05, 0.04, 0.55), "neon": Color(0.01, 0.01, 0.01, 0.6), "desert": Color(0.16, 0.08, 0.04, 0.6)}[map_id]
+	var tint: Color = {"rain": Color(0.02, 0.02, 0.025, 0.45), "atlas": Color(0.3, 0.38, 0.52, 0.6), "coast": Color(0.07, 0.05, 0.04, 0.55), "neon": Color(0.01, 0.01, 0.01, 0.6), "desert": Color(0.16, 0.08, 0.04, 0.6)}[map_id]
 	material.albedo_color = tint
 	material.albedo_texture = ImageTexture.create_from_image(mask)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -209,11 +225,14 @@ func _build_weather() -> void:
 		mesh.size = Vector2(0.09, 0.09)
 		_weather = _particles(500, 5.0, 0.0, mesh, Vector3(0.3, -1, 0), 14.0, Vector2(1.0, 2.6), Vector3(0, -0.4, 0), Vector2(0.6, 1.6))
 		(_weather.process_material as ParticleProcessMaterial).turbulence_enabled = true
-	elif map_id == "neon":
-		mesh = _sprite(Color(0.65, 0.75, 1.0, 0.35), true)
-		mesh.size = Vector2(0.025, 0.75)
-		_weather = _particles(420, 1.0, 0.0, mesh, Vector3(0.08, -1, 0), 2.0, Vector2(16.0, 20.0), Vector3.ZERO, Vector2(0.7, 1.3))
-		(mesh.material as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	elif _wet():
+		var day := map_id == "rain"
+		mesh = _sprite(Color(0.9, 0.93, 0.98, 0.58) if day else Color(0.65, 0.75, 1.0, 0.48), not day)
+		mesh.size = Vector2(0.022, 1.15)
+		var drop := mesh.material as StandardMaterial3D
+		drop.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		drop.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_weather = _particles(1300, 0.9, 0.0, mesh, Vector3(0.08, -1, 0), 2.0, Vector2(17.0, 22.0), Vector3.ZERO, Vector2(0.6, 1.4))
 		var rain: ParticleProcessMaterial = _weather.process_material
 		rain.angle_min = 0.0
 		rain.angle_max = 0.0
@@ -224,9 +243,13 @@ func _build_weather() -> void:
 	var process: ParticleProcessMaterial = _weather.process_material
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	process.emission_box_extents = Vector3(26, 8, 26)
+	_weather.layers = MIRROR_HIDDEN
 	_weather.visibility_aabb = AABB(Vector3(-40, -25, -40), Vector3(80, 50, 80))
 	_weather.preprocess = 3.0
 	add_child(_weather)
+
+func _wet() -> bool:
+	return map_id == "neon" or map_id == "rain"
 
 func _build_effekseer() -> void:
 	effects_available = effekseer_allowed and ClassDB.class_exists("EffekseerEmitter3D")
@@ -275,16 +298,17 @@ func set_amount(value: float) -> void:
 
 func update(focus: Vector3, forward: Vector3) -> void:
 	if _weather:
-		_weather.global_position = focus + forward * 16.0 + Vector3(0, 6, 0)
+		# rain is made well ahead, so a fast car never drives out of it
+		_weather.global_position = focus + forward * (24.0 if _wet() else 16.0) + Vector3(0, 6, 0)
 	for rig in _rigs:
 		var car = rig.car
 		var near: bool = car.global_position.distance_squared_to(focus) < 80.0 * 80.0
 		var grounded: bool = car.grounded >= 2 and near
 		var water: bool = car.surface == "water"
-		var loose: bool = car.surface == "off" or map_id == "desert" or map_id == "atlas" or map_id == "neon"
+		var loose: bool = car.surface == "off" or map_id == "desert" or map_id == "atlas" or _wet()
 		rig.dust.emitting = grounded and not water and car.speed > 9.0 and (loose or car.drifting)
 		rig.smoke.emitting = grounded and not water and (car.drifting or car.kick_time > 0.0 or (car.handbrake_input and car.speed > 8.0))
-		rig.spray.emitting = grounded and water and car.speed > 4.0
+		rig.spray.emitting = grounded and ((water and car.speed > 4.0) or (_wet() and car.speed > 18.0))
 		for flame in rig.flames:
 			flame.emitting = car.nitro_active
 		rig.glow.visible = car.nitro_active and rig.full

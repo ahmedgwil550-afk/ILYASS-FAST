@@ -12,6 +12,7 @@ const ORIGIN := -1024.0
 const SEA_LEVEL := -7.6
 static var use_terrain3d := true   # test-only switch
 const LAYERS := {
+	"rain": ["grass", "dirt", "gravel", "rock"],
 	"atlas": ["snow", "rock", "gravel", "ice"],
 	"coast": ["beach", "grass", "rock", "dirt"],
 	"neon": ["concrete", "asphalt", "rock", "dirt"],
@@ -141,7 +142,7 @@ func _compute_heights() -> void:
 	var mountain: float = map_def.mountain
 	var road_hills: float = map_def.hills
 	var id: String = map_def.id
-	var roll: float = {"atlas": 14.0, "coast": 9.0, "neon": 0.0, "desert": 8.0}[id]
+	var roll: float = {"rain": 5.0, "atlas": 14.0, "coast": 9.0, "neon": 0.0, "desert": 8.0}[id]
 	heights.resize(SIZE * SIZE)
 	for z in range(SIZE):
 		var wz := ORIGIN + z * SPACING
@@ -239,6 +240,14 @@ func _paint() -> void:
 			var tint := Color(1, 1, 1) * (1.0 + v * 0.18)
 			var rough := 0.5
 			match id:
+				"rain":
+					# sodden grass, muddy patches, a gravel trap beside the road
+					blend = clampf(v * 1.3, 0.0, 0.65)
+					rough = 0.42 + v * 0.2
+					tint *= 0.86
+					if d < 15.0:
+						over = 2
+						blend = clampf(0.55 - v, 0.0, 0.9)
 				"atlas":
 					if d < 15.0 and blend < 0.3:
 						over = 2

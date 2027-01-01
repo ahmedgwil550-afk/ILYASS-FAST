@@ -5,12 +5,14 @@ extends Node3D
 const SkyShader := preload("res://shaders/sky.gdshader")
 
 const LOOKS := {
+	"rain": {"top": Color(0.5, 0.55, 0.62), "horizon": Color(0.72, 0.75, 0.78), "sun": Color(0.8, 0.85, 0.93), "fog": Color(0.66, 0.7, 0.74),
+		"density": 0.0034, "height": 6.0, "height_density": 0.02, "cloud": 0.85, "sat": 0.96, "contrast": 1.1, "ground": Color(0.3, 0.32, 0.33), "azimuth": 0.9, "overcast": 0.96},
 	"atlas": {"top": Color(0.14, 0.34, 0.74), "horizon": Color(0.68, 0.8, 0.93), "sun": Color(1.0, 0.95, 0.88), "fog": Color(0.66, 0.76, 0.9),
 		"density": 0.0011, "height": 4.0, "height_density": 0.018, "cloud": 0.48, "sat": 1.05, "contrast": 1.08, "ground": Color(0.55, 0.58, 0.64), "azimuth": 0.7},
 	"coast": {"top": Color(0.05, 0.36, 0.82), "horizon": Color(0.66, 0.87, 0.96), "sun": Color(1.0, 0.93, 0.8), "fog": Color(0.66, 0.83, 0.92),
 		"density": 0.0008, "height": -4.0, "height_density": 0.03, "cloud": 0.4, "sat": 1.14, "contrast": 1.06, "ground": Color(0.3, 0.36, 0.36), "azimuth": 2.3},
-	"neon": {"top": Color(0.05, 0.04, 0.2), "horizon": Color(0.45, 0.16, 0.42), "sun": Color(1.0, 0.55, 0.45), "fog": Color(0.2, 0.12, 0.3),
-		"density": 0.0022, "height": 6.0, "height_density": 0.025, "cloud": 0.52, "sat": 1.12, "contrast": 1.1, "ground": Color(0.06, 0.05, 0.08), "azimuth": 4.1},
+	"neon": {"top": Color(0.05, 0.04, 0.2), "horizon": Color(0.45, 0.16, 0.42), "sun": Color(1.0, 0.55, 0.45), "fog": Color(0.2, 0.14, 0.3),
+		"density": 0.0038, "height": 6.0, "height_density": 0.025, "night_fog": Color(0.085, 0.095, 0.16), "cloud": 0.52, "sat": 1.12, "contrast": 1.1, "ground": Color(0.06, 0.05, 0.08), "azimuth": 4.1},
 	"desert": {"top": Color(0.2, 0.42, 0.74), "horizon": Color(0.95, 0.77, 0.56), "sun": Color(1.0, 0.86, 0.66), "fog": Color(0.9, 0.7, 0.5),
 		"density": 0.001, "height": 0.0, "height_density": 0.012, "cloud": 0.24, "sat": 1.08, "contrast": 1.1, "ground": Color(0.5, 0.34, 0.2), "azimuth": 5.4},
 }
@@ -50,6 +52,7 @@ func build(map_id: String) -> void:
 	sky_material.set_shader_parameter("horizon_day", look.horizon)
 	sky_material.set_shader_parameter("cloudiness", look.cloud)
 	sky_material.set_shader_parameter("ground", look.ground)
+	sky_material.set_shader_parameter("overcast", look.get("overcast", 0.0))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -88,7 +91,9 @@ func build(map_id: String) -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = look.sat
 	env.adjustment_contrast = look.contrast
-	env.ssr_enabled = map_id == "neon"
+	# wet maps mirror the road with a real second camera (water.gd), which
+	# looks far better than screen space reflections and replaces them
+	env.ssr_enabled = false
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -98,6 +103,11 @@ func build(map_id: String) -> void:
 	mirror_env.sky = sky
 	mirror_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	mirror_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	mirror_env.fog_enabled = true
+	mirror_env.fog_density = look.density
+	mirror_env.fog_height = look.height
+	mirror_env.fog_height_density = look.height_density
+	mirror_env.fog_sky_affect = 0.12
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
@@ -123,9 +133,12 @@ func set_night(value: float, force := false) -> void:
 	var azimuth: float = float(look.azimuth) + dusk * 0.5 - dark * 1.3
 	var toward := Vector3(cos(azimuth) * cos(elevation), sin(elevation), sin(azimuth) * cos(elevation))
 	sun.look_at_from_position(toward * 100.0, Vector3.ZERO, Vector3.UP)
+	# under a rain cloud there is no orange sunset and hardly any direct sun
+	var overcast: float = look.get("overcast", 0.0)
+	var warm := dusk * (1.0 - overcast)
 	var day_color: Color = look.sun
-	sun.light_color = day_color.lerp(Color(1.0, 0.5, 0.22), dusk).lerp(Color(0.5, 0.64, 1.0), dark)
-	sun.light_energy = lerpf(lerpf(1.75, 1.15, dusk), 0.55, dark)
+	sun.light_color = day_color.lerp(Color(1.0, 0.5, 0.22), warm).lerp(Color(0.5, 0.64, 1.0), dark)
+	sun.light_energy = lerpf(lerpf(1.75, 1.15, dusk), 0.55, dark) * lerpf(1.0, 0.4, overcast)
 	sun.light_volumetric_fog_energy = lerpf(1.2, 2.4, dusk)
 	sky_material.set_shader_parameter("night", night)
 	# a night sky gives almost no light of its own: lift the shadows with
@@ -135,9 +148,12 @@ func set_night(value: float, force := false) -> void:
 	env.ambient_light_energy = lerpf(1.0, 0.9, dark)
 	env.tonemap_exposure = lerpf(lerpf(1.0, 1.05, dusk), 1.3, dark)
 	var fog: Color = look.fog
-	fog = fog.lerp(Color(0.82, 0.45, 0.3), dusk * 0.7).lerp(Color(0.025, 0.04, 0.085), dark)
+	fog = fog.lerp(Color(0.82, 0.45, 0.3), warm * 0.7).lerp(look.get("night_fog", Color(0.025, 0.04, 0.085)), dark)
 	env.fog_light_color = fog
 	env.fog_light_energy = lerpf(1.0, 0.8, dark)
+	mirror_env.fog_light_color = fog
+	mirror_env.fog_light_energy = env.fog_light_energy
+	mirror_env.ambient_light_energy = lerpf(1.0, 0.7, dark)
 	env.volumetric_fog_density = lerpf(0.0025, 0.009, maxf(dusk, dark))
 	env.volumetric_fog_albedo = fog.lerp(Color.WHITE, 0.5)
 

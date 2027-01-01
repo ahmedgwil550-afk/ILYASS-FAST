@@ -133,6 +133,27 @@ func _screen_layout() -> void:
 		if hud._rects[key].intersects(map_box):
 			covered.append(key)
 	check(covered.is_empty(), "the map is clear of every button", str(covered))
+	var clashing: Array = []
+	var keys: Array = hud._rects.keys()
+	for i in range(keys.size()):
+		for j in range(i + 1, keys.size()):
+			if hud._rects[keys[i]].intersects(hud._rects[keys[j]]):
+				clashing.append("%s+%s" % [keys[i], keys[j]])
+	check(clashing.is_empty(), "no two buttons overlap", str(clashing))
+	for kind in ["gas", "brake", "clutch"]:
+		var path := Touch.pedal_path(kind, hud._rects[kind])
+		var inside: bool = path.size() > 12
+		for point in path:
+			inside = inside and hud._rects[kind].grow(0.5).has_point(point)
+		check(inside, kind + " pedal outline stays in its button", "%d points" % path.size())
+	var gauge: Rect2 = hud.dial_rect()
+	var under: Array = []
+	for key in hud._rects:
+		if hud._rects[key].intersects(gauge):
+			under.append(key)
+	check(under.is_empty(), "the tachometer is clear of every button", str(under))
+	var bottle := Touch.bottle_shape(Vector2.ZERO, 54.0)
+	check(not Geometry2D.triangulate_polygon(bottle).is_empty(), "the nitro bottle can be filled")
 	layer.queue_free()
 
 func _terrain_guard() -> void:
@@ -269,6 +290,12 @@ func _maps() -> void:
 		if m.id == "neon":
 			check(world.city != null and world.city.stats.buildings > 300 and world.city.stats.colliders > 20, "neon builds its city", str(world.city.stats))
 		check(world.terrain.terrain != null, m.id + " terrain uses Terrain3D")
+		check((world.water.road_material != null) == m.get("wet", false), m.id + " road mirrors only when wet")
+		if m.id == "rain":
+			check(world.trackside.boards > 100, "rain circuit has its advertising boards", str(world.trackside.boards))
+		if m.id == "neon":
+			check(world.trackside.boards > 10 and world.trackside.bridges >= 4 and world.trackside.holograms.size() == 3,
+				"neon has billboards, footbridges and holograms", "%d %d" % [world.trackside.boards, world.trackside.bridges])
 		var race = Race.new()
 		root.add_child(race)
 		race.setup(world, Data.car("mercedes"), 0, 5, false)

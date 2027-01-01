@@ -1,10 +1,12 @@
 extends Node3D
 ## Water surfaces plus one planar reflection camera that follows whichever
-## surface is closest to the viewer.
+## surface is closest to the viewer. On wet maps the same camera mirrors the
+## whole road, which is flat there.
 
 const WaterShader := preload("res://shaders/water.gdshader")
 const WATER_LAYER := 4
 const RANGE := 190.0
+const ROAD_LEVEL := 0.03
 
 var surfaces: Array = []
 var viewport: SubViewport
@@ -12,6 +14,8 @@ var mirror: Camera3D
 var reflections := true
 var scale_factor := 0.34
 var active := false
+var road_material: ShaderMaterial   # set on wet maps
+var reach := 600.0
 var _normal: ImageTexture
 
 func _ready() -> void:
@@ -29,6 +33,12 @@ func _ready() -> void:
 
 func set_environment(env: Environment) -> void:
 	mirror.environment = env
+
+## lets a wet road borrow the mirror; the road itself is never in it, because
+## seen from below its faces are culled
+func set_road(material: ShaderMaterial) -> void:
+	road_material = material
+	material.set_shader_parameter("mirror_tex", viewport.get_texture())
 
 func _normal_texture() -> ImageTexture:
 	if _normal:
@@ -92,7 +102,13 @@ func add_ford(track, range_def: Array) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	_register(mi, _material(0.0, 0.22), level, track.at((a + b) * 0.5), (b - a) * 0.5 + 11.0)
+	var mat := _material(0.0, 0.22)
+	if track.def.get("wet", false):
+		# on a road already awash, a ford is only a deeper, clearer sheet
+		mat.set_shader_parameter("ripple", 0.07)
+		mat.set_shader_parameter("foam_amount", 0.05)
+		mat.set_shader_parameter("opacity", 0.4)
+	_register(mi, mat, level, track.at((a + b) * 0.5), (b - a) * 0.5 + 11.0)
 
 func add_sea(level: float, size: float) -> void:
 	var plane := PlaneMesh.new()
@@ -109,7 +125,7 @@ func add_sea(level: float, size: float) -> void:
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or surfaces.is_empty():
+	if cam == null or (surfaces.is_empty() and road_material == null):
 		return
 	var eye := cam.global_position
 	var best = null
@@ -121,18 +137,26 @@ func _process(_delta: float) -> void:
 			best = s
 	for s in surfaces:
 		s.material.set_shader_parameter("use_reflection", 1.0 if reflections and s == best else 0.0)
-	active = reflections and best != null
+	var wet := road_material != null
+	if wet:
+		road_material.set_shader_parameter("mirror_on", 1.0 if reflections else 0.0)
+	active = reflections and (wet or best != null)
 	if not active:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	var size := Vector2i(Vector2(get_viewport().size) * scale_factor)
+	# a mirror across the whole road needs more pixels than a short ford
+	var share := minf(scale_factor * (1.45 if wet else 1.0), 0.5)
+	var size := Vector2i(Vector2(get_viewport().size) * share)
 	if absi(size.x - viewport.size.x) > 8 or absi(size.y - viewport.size.y) > 8:
 		viewport.size = size.max(Vector2i(64, 64))
+	# the fords of a wet map lie within centimetres of the road
+	var level: float = ROAD_LEVEL if wet else float(best.level)
 	var t := cam.get_camera_transform()
 	var b := t.basis
 	var mirrored := Basis(Vector3(b.x.x, -b.x.y, b.x.z), Vector3(-b.y.x, b.y.y, -b.y.z), Vector3(b.z.x, -b.z.y, b.z.z))
 	var origin := t.origin
-	origin.y = 2.0 * float(best.level) - origin.y
+	origin.y = 2.0 * level - origin.y
 	mirror.global_transform = Transform3D(mirrored, origin)
 	mirror.fov = cam.fov
+	mirror.far = reach
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS

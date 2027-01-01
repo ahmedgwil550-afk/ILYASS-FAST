@@ -38,7 +38,7 @@ func build(track_ref, terrain_ref, definition: Dictionary) -> void:
 	_rng.seed = str(definition.id).hash()
 	trees = TreeBuilder.new()
 	trees.snow = 0.85 if definition.id == "atlas" else 0.0
-	trees.moss = 0.15 if definition.id == "desert" else 0.6
+	trees.moss = 0.15 if definition.id == "desert" else (0.85 if definition.id == "rain" else 0.6)
 	_forest()
 	_ground_details()
 	_rocks()
@@ -110,7 +110,7 @@ func _plant(species: String, variant: int) -> Dictionary:
 	return trees.broadleaf(501 + variant, true)
 
 func _forest() -> void:
-	var wanted: int = {"atlas": 1500, "coast": 1100, "neon": 160, "desert": 420}[map_def.id]
+	var wanted: int = {"rain": 1700, "atlas": 1500, "coast": 1100, "neon": 160, "desert": 420}[map_def.id]
 	var species: Array = map_def.species
 	var cluster := FastNoiseLite.new()
 	cluster.seed = 5
@@ -132,7 +132,8 @@ func _forest() -> void:
 			if city.network.covers(Vector2(p.x, p.z), 8.0):
 				continue
 		else:
-			p = _random_spot(track.HALF_WIDTH + 6.0, 150.0)
+			# the rain circuit keeps its forest behind the fence
+			p = _random_spot(track.HALF_WIDTH + (9.0 if map_def.id == "rain" else 6.0), 150.0)
 			if cluster.get_noise_2d(p.x, p.z) < -0.05 and _rng.randf() < 0.85:
 				continue
 		if not _clear_of_road(p, track.HALF_WIDTH + 3.6):
@@ -161,7 +162,7 @@ func _forest() -> void:
 func _ground_details() -> void:
 	if map_def.id == "neon":
 		return
-	var tuft := _tuft_mesh({"atlas": Color(0.85, 0.8, 0.55), "coast": Color(1.0, 1.1, 0.8), "desert": Color(1.6, 1.15, 0.55)}[map_def.id])
+	var tuft := _tuft_mesh({"rain": Color(0.72, 0.9, 0.55), "atlas": Color(0.85, 0.8, 0.55), "coast": Color(1.0, 1.1, 0.8), "desert": Color(1.6, 1.15, 0.55)}[map_def.id])
 	var stone := StandardMaterial3D.new()
 	var tex := Textures.pbr("rock")
 	stone.albedo_texture = tex.albedo
@@ -232,7 +233,7 @@ func _solid(mesh: Mesh, at: Transform3D) -> void:
 
 func _rocks() -> void:
 	var id: String = map_def.id
-	if id == "neon":
+	if id == "neon" or id == "rain":
 		return
 	var desert := id == "desert"
 	var material := _rock_material(Color(1.15, 0.95, 0.85) if desert else Color.WHITE, 1.0 if desert else 0.25, 0.95 if id == "atlas" else 0.0)

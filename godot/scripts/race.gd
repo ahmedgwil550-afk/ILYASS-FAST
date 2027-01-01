@@ -43,6 +43,7 @@ func setup(world_ref, player_spec: Dictionary, paint: int, rivals: int, manual: 
 		var visual := CarLoader.build(spec, tint, is_player)
 		car.add_child(visual.root)
 		car.wheel_pivots = visual.wheel_pivots
+		car.rain_light = world.map_def.get("wet", false)
 		car.brake_material = visual.brake_material
 		car.reverse_lamps = visual.reverse_lamps
 		car.headlamps = visual.headlamps
@@ -144,7 +145,9 @@ func _physics_process(delta: float) -> void:
 func _update_night(p: int) -> void:
 	var done := clampf(progress(p) / (laps * world.track.length), 0.0, 1.0)
 	if world.map_def.id == "neon":
-		night = lerpf(0.78, 1.0, smoothstep(0.0, 0.6, done))
+		night = lerpf(0.94, 1.0, smoothstep(0.0, 0.6, done))
+	elif world.map_def.id == "rain":
+		night = lerpf(0.0, 0.2, done)  # a grey day that slowly darkens
 	else:
 		night = smoothstep(0.22, 0.78, done)
 	if night_override >= 0.0:

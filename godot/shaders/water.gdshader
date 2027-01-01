@@ -10,6 +10,8 @@ uniform vec3 shallow : source_color = vec3(0.1, 0.45, 0.45);
 uniform vec3 deep : source_color = vec3(0.01, 0.08, 0.14);
 uniform float swell = 0.0;
 uniform float ripple = 0.35;
+uniform float foam_amount = 1.0;
+uniform float opacity = 1.0;
 
 varying vec3 world_pos;
 
@@ -35,7 +37,7 @@ void fragment() {
 
 	vec3 refracted = texture(screen_tex, SCREEN_UV + slope * 0.035 * clamp(thickness, 0.0, 1.0)).rgb;
 	vec3 body = mix(refracted * mix(vec3(1.0), shallow * 1.8, 0.65), deep, depth_mix);
-	float foam = (1.0 - smoothstep(0.02, 0.22, thickness)) * smoothstep(0.1, 0.6, a.x + b.y + 0.4);
+	float foam = (1.0 - smoothstep(0.02, 0.22, thickness)) * smoothstep(0.1, 0.6, a.x + b.y + 0.4) * foam_amount;
 
 	ALBEDO = vec3(foam * 0.75);
 	ROUGHNESS = mix(0.025, 0.6, foam);
@@ -47,5 +49,5 @@ void fragment() {
 		SPECULAR = 0.3;
 	}
 	EMISSION = light;
-	ALPHA = clamp(0.25 + thickness * 4.0, 0.0, 1.0);
+	ALPHA = clamp(0.25 + thickness * 4.0, 0.0, 1.0) * opacity;
 }

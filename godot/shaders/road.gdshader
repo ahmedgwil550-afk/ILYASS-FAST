@@ -13,6 +13,27 @@ uniform float wetness = 0.0;
 uniform float snow = 0.0;
 uniform float dust = 0.0;
 uniform vec3 dust_color : source_color = vec3(0.75, 0.55, 0.33);
+// the planar reflection drawn by water.gd, and how hard it is raining
+uniform sampler2D mirror_tex : source_color, filter_linear, repeat_disable;
+uniform float mirror_on = 0.0;
+uniform float rain = 0.0;
+
+vec2 hash2(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+// rings from raindrops: one drop at a time in every cell
+vec2 ripples(vec2 p, float t) {
+	vec2 cell = floor(p);
+	vec2 h = hash2(cell);
+	float phase = fract(t * (1.1 + h.y * 0.5) + h.x);
+	vec2 to = fract(p) - (0.3 + h * 0.4);
+	float len = length(to);
+	float ring = smoothstep(0.05, 0.0, abs(len - phase * 0.3)) * (1.0 - phase);
+	return to / max(len, 0.001) * ring;
+}
 
 void fragment() {
 	float d = UV.x;
@@ -59,6 +80,15 @@ void fragment() {
 	col *= 1.0 - puddle * 0.45;
 	nmap = mix(nmap, vec3(0.5, 0.5, 1.0), puddle);
 
+	vec2 drops = vec2(0.0);
+	if (rain > 0.0) {
+		float close_by = smoothstep(32.0, 9.0, length(VERTEX));
+		if (close_by > 0.0) {
+			drops = (ripples(UV * 2.2, TIME) + ripples(UV * 2.9 + 13.7, TIME * 0.93)) * rain * close_by;
+			nmap.xy += drops * 0.22;
+		}
+	}
+
 	if (COLOR.r > 0.001) {
 		vec4 ia = texture(ice_albedo, UV * 0.09);
 		vec4 in_ = texture(ice_normal, UV * 0.09);
@@ -74,11 +104,40 @@ void fragment() {
 	col = mix(col, dust_color * (0.8 + a.r), dust * drift * 0.85);
 	rough = mix(rough, 0.92, dust * drift);
 
+	// the water film: a mirror in puddles, long smeared streaks on wet tarmac
+	float film = wet * mix(0.62 + 0.38 * smoothstep(0.35, 0.65, patches), 1.0, puddle) * (1.0 - COLOR.r);
+	float specular = 0.5;
+	if (mirror_on > 0.5 && film > 0.01) {
+		vec2 at = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
+		at += drops * 0.012 + (n.rg - 0.5) * 0.018 * (1.0 - puddle);
+		float spread = mix(0.017, 0.0022, puddle);
+		// a little noise hides the steps between taps
+		float jitter = fract(sin(dot(UV, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+		vec3 sum = vec3(0.0);
+		float total = 0.0;
+		for (int i = -3; i <= 3; i++) {
+			float weight = 1.0 - abs(float(i)) * 0.22;
+			vec2 tap = at + vec2(jitter * spread * 0.3, (float(i) + jitter * 0.8) * spread);
+			sum += textureLod(mirror_tex, clamp(tap, vec2(0.002), vec2(0.998)), 0.0).rgb * weight;
+			total += weight;
+		}
+		sum /= total;
+		// the mirror image is not HDR: give lamps and neon their punch back
+		float bright = max(max(sum.r, sum.g), sum.b);
+		sum *= 1.0 + smoothstep(0.6, 1.0, bright) * 1.3;
+		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float fresnel = pow(1.0 - facing, 4.0);
+		float strength = clamp(0.16 + fresnel * 0.9 + puddle * 0.18, 0.0, 0.92) * film;
+		EMISSION = sum * strength;
+		col *= 1.0 - strength * 0.6;
+		specular = mix(0.5, 0.06, film);
+	}
+
 	ALBEDO = col;
 	NORMAL_MAP = nmap;
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5;
+	SPECULAR = specular;
 	AO = 1.0 - 0.45 * smoothstep(half_width + 0.3, half_width + 1.2, abs(d));
 	AO_LIGHT_AFFECT = 0.35;
 }
