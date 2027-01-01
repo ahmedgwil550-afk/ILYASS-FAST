@@ -146,7 +146,7 @@ func _screen_layout() -> void:
 		for point in path:
 			inside = inside and hud._rects[kind].grow(0.5).has_point(point)
 		check(inside, kind + " pedal outline stays in its button", "%d points" % path.size())
-	var gauge := hud.dial_rect()
+	var gauge: Rect2 = hud.dial_rect()
 	var under: Array = []
 	for key in hud._rects:
 		if hud._rects[key].intersects(gauge):
