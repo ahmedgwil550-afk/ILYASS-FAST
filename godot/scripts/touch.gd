@@ -1,6 +1,7 @@
 extends Control
 ## The on-screen controls and dashboard, drawn by hand and tracked per finger:
-## steering wheel, pedals (brake, gas, clutch), nitro bottle, drift lever.
+## steering wheel, outline pedals (brake, gas, clutch), nitro bottle, handbrake
+## and a tick-mark tachometer.
 
 signal pause_pressed
 signal camera_pressed
@@ -85,11 +86,11 @@ func _layout() -> void:
 	_wheel = Vector2(left + 148.0, bottom - 128.0)
 	var manual: bool = settings.get("manual", false)
 	_rects = {
-		"gas": Rect2(right - 96, bottom - 218, 96, 214),
-		"brake": Rect2(right - 240, bottom - 142, 122, 138),
-		"clutch": Rect2(left + 4, bottom - 372, 92, 108),
-		"nitro": Rect2(right - 228, bottom - 278, 104, 116),
-		"drift": Rect2(right - 352, bottom - 118, 92, 108),
+		"gas": Rect2(right - 104, bottom - 224, 104, 222),
+		"brake": Rect2(right - 262, bottom - 112, 134, 110),
+		"clutch": Rect2(left + 4, bottom - 388, 88, 124),
+		"nitro": Rect2(right - 249, bottom - 240, 108, 108),
+		"drift": Rect2(right - 376, bottom - 112, 92, 104),
 		"pause": Rect2(right - 58, 14, 56, 48),
 		"camera": Rect2(right - 126, 14, 56, 48),
 	}
@@ -228,47 +229,110 @@ func _panel(rect: Rect2, fill: Color, border: Color, radius := 16) -> void:
 	box.shadow_size = 6
 	draw_style_box(box, rect)
 
-## a drilled aluminium racing pedal on its arm; it tips down when pressed
-func _pedal(rect: Rect2, pressed: bool, accent: Color, label: String, holes: Vector2i) -> void:
+## the outline of a pedal inside its button, open at the bottom
+static func pedal_path(kind: String, r: Rect2) -> PackedVector2Array:
+	var at := func(x: float, y: float) -> Vector2: return r.position + r.size * Vector2(x, y)
+	var shape := PackedVector2Array()
+	var radius := 11.0
+	match kind:
+		"gas":  # tall, stepped on its inner side
+			shape = PackedVector2Array([at.call(0.0, 1.0), at.call(0.0, 0.42), at.call(0.19, 0.27),
+				at.call(0.19, 0.0), at.call(0.97, 0.0), at.call(0.97, 1.0)])
+		"clutch":  # the gas pedal mirrored
+			shape = PackedVector2Array([at.call(0.03, 1.0), at.call(0.03, 0.0), at.call(0.81, 0.0),
+				at.call(0.81, 0.27), at.call(1.0, 0.42), at.call(1.0, 1.0)])
+		_:  # brake: short and wide
+			shape = PackedVector2Array([at.call(0.0, 1.0), at.call(0.0, 0.0), at.call(1.0, 0.0), at.call(1.0, 1.0)])
+			radius = 20.0
+	return rounded(shape, radius)
+
+## softens every corner of an open path
+static func rounded(path: PackedVector2Array, radius: float, steps := 6) -> PackedVector2Array:
+	var out := PackedVector2Array([path[0]])
+	for i in range(1, path.size() - 1):
+		var p := path[i]
+		var r := minf(radius, minf(p.distance_to(path[i - 1]), p.distance_to(path[i + 1])) * 0.5)
+		var from := p + (path[i - 1] - p).normalized() * r
+		var to := p + (path[i + 1] - p).normalized() * r
+		for k in range(steps + 1):
+			var t := float(k) / steps
+			out.append(from.lerp(p, t).lerp(p.lerp(to, t), t))
+	out.append(path[path.size() - 1])
+	return out
+
+static func _shifted(path: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	var out := path.duplicate()
+	for i in range(out.size()):
+		out[i] += by
+	return out
+
+## see-through pedal: a white line only, filled faintly while it is held down
+func _pedal(kind: String, rect: Rect2, pressed: bool) -> void:
 	var r := rect
 	if pressed:
-		r = Rect2(r.position + Vector2(3, 9), r.size - Vector2(6, 11))
-	draw_rect(Rect2(r.position + Vector2(r.size.x * 0.42, r.size.y - 4), Vector2(r.size.x * 0.16, 16)), Color(0.16, 0.16, 0.18))
-	_panel(r, Color(0.62, 0.65, 0.7, 0.92) if not pressed else Color(0.45, 0.47, 0.52, 0.97), accent if pressed else Color(0.86, 0.89, 0.93), 14)
-	draw_rect(Rect2(r.position + Vector2(8, 5), Vector2(r.size.x - 16, 4)), Color(1, 1, 1, 0.55))
-	var step := Vector2(r.size.x / (holes.x + 1), (r.size.y - 30) / (holes.y + 1))
-	for x in range(holes.x):
-		for y in range(holes.y):
-			var c := r.position + Vector2(step.x * (x + 1), step.y * (y + 1) + 2)
-			draw_circle(c, 7.0, Color(0.13, 0.13, 0.15))
-			draw_arc(c, 8.0, PI * 0.1, PI * 0.9, 10, Color(1, 1, 1, 0.45), 2.0)
-	_text(Vector2(r.position.x + r.size.x * 0.5, r.end.y - 9), label, 17, accent if pressed else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		r = Rect2(r.position + Vector2(0, 6), r.size - Vector2(0, 6))
+	var path := pedal_path(kind, r)
+	draw_polyline(_shifted(path, Vector2(0, 2)), Color(0, 0, 0, 0.28), 7.0, true)
+	if pressed:
+		draw_colored_polygon(path, Color(1, 1, 1, 0.24))
+	draw_polyline(path, Color(1, 1, 1, 0.95 if pressed else 0.62), 5.0, true)
 
-## nitrous bottle with a charge ring around it
+## a plain bottle standing in a dim circle
+static func bottle_shape(c: Vector2, radius: float) -> PackedVector2Array:
+	# right half from the cap down, in units of the radius, then mirrored
+	var half: Array = [Vector2(0.15, -0.86), Vector2(0.15, -0.68), Vector2(0.11, -0.64), Vector2(0.11, -0.58),
+		Vector2(0.24, -0.47), Vector2(0.32, -0.36), Vector2(0.34, -0.24), Vector2(0.34, 0.66),
+		Vector2(0.31, 0.75), Vector2(0.23, 0.80)]
+	var out := PackedVector2Array()
+	for p in half:
+		out.append(c + p * radius)
+	for i in range(half.size() - 1, -1, -1):
+		out.append(c + half[i] * Vector2(-1, 1) * radius)
+	return out
+
+## the bottle empties from the top as the charge is used
 func _nitro_button(rect: Rect2, charge: float, pressed: bool) -> void:
 	var c := rect.get_center()
-	var blue := Color(0.2, 0.72, 1.0)
-	var hex := PackedVector2Array()
-	for i in range(6):
-		hex.append(c + Vector2.from_angle(TAU * i / 6.0 - PI * 0.5) * 60.0)
-	draw_colored_polygon(hex, Color(0.02, 0.09, 0.2, 0.85) if not pressed else Color(0.1, 0.45, 0.75, 0.95))
-	hex.append(hex[0])
-	draw_polyline(hex, blue.darkened(0.2), 2.5, true)
-	draw_arc(c, 45.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 48, blue if charge > 0.15 else RED, 7.0, true)
-	var body := Rect2(c + Vector2(-12, -18), Vector2(24, 42))
-	_panel(body, Color(0.14, 0.5, 0.95), Color(0.75, 0.9, 1.0), 9)
-	draw_rect(Rect2(c + Vector2(-5, -28), Vector2(10, 10)), Color(0.8, 0.83, 0.88))
-	draw_rect(Rect2(c + Vector2(-9, -31), Vector2(18, 4)), RED)
-	_text(c + Vector2(0, 9), "N₂O", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	var radius := minf(rect.size.x, rect.size.y) * 0.5
+	draw_circle(c, radius, Color(0.25, 0.65, 1.0, 0.5) if pressed else Color(0.07, 0.08, 0.1, 0.4), true, -1.0, true)
+	if pressed:
+		draw_arc(c, radius, 0, TAU, 64, Color(0.6, 0.9, 1.0, 0.9), 3.0, true)
+	var bottle := bottle_shape(c, radius * 0.82)
+	draw_colored_polygon(bottle, Color(1, 1, 1, 0.24))
+	var box := Rect2(c - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+	var level: float = lerpf(c.y + radius * 0.66, c.y - radius * 0.72, clampf(charge, 0.0, 1.0))
+	if charge > 0.01:
+		var liquid := PackedVector2Array([Vector2(box.position.x, level), Vector2(box.end.x, level), box.end, Vector2(box.position.x, box.end.y)])
+		var tint := Color(0.86, 0.96, 1.0, 0.96) if pressed else Color(0.93, 0.94, 0.95, 0.82)
+		if charge < 0.15:
+			tint = Color(1.0, 0.45, 0.38, 0.85)
+		for part in Geometry2D.intersect_polygons(bottle, liquid):
+			draw_colored_polygon(part, tint)
 
-func _drift_button(rect: Rect2, pressed: bool) -> void:
+## a handbrake lever on its mount, for drifting
+func _handbrake_button(rect: Rect2, pressed: bool) -> void:
 	var c := rect.get_center()
-	_panel(rect, Color(0.3, 0.06, 0.05, 0.85) if not pressed else Color(0.85, 0.18, 0.12, 0.95), RED, 22)
-	var top := c + Vector2(14, -34) if not pressed else c + Vector2(2, -38)
-	draw_line(c + Vector2(-8, 14), top, Color(0.85, 0.87, 0.9), 8.0, true)
-	draw_circle(top, 11.0, Color(0.95, 0.96, 0.98))
-	draw_rect(Rect2(c + Vector2(-26, 12), Vector2(36, 9)), Color(0.55, 0.57, 0.62))
-	_text(c + Vector2(0, 45), "دريفت", 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x)
+	var white := Color(1, 1, 1, 0.95 if pressed else 0.66)
+	if pressed:
+		draw_circle(c, 48.0, Color(1, 1, 1, 0.18), true, -1.0, true)
+	var lift := 0.0 if not pressed else -8.0
+	var pivot := c + Vector2(-8, 14)
+	var grip := c + Vector2(22, -30 + lift)
+	var along := (grip - pivot).normalized()
+	for offset in [Vector2(0, 2), Vector2.ZERO]:
+		var colour := Color(0, 0, 0, 0.28) if offset != Vector2.ZERO else white
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-32, 34) + offset, c + Vector2(-18, 16) + offset,
+			c + Vector2(8, 16) + offset, c + Vector2(22, 34) + offset]), colour)
+		draw_line(pivot + offset, grip + offset, colour, 7.0, true)
+		draw_line(grip - along * 20.0 + offset, grip + along * 10.0 + offset, colour, 15.0, true)
+	draw_circle(pivot, 5.0, Color(0, 0, 0, 0.4))
+
+## a round translucent button, used by the small controls
+func _disc(rect: Rect2) -> void:
+	var c := rect.get_center()
+	var radius := minf(rect.size.x, rect.size.y) * 0.5
+	draw_circle(c, radius, Color(0.07, 0.08, 0.1, 0.4), true, -1.0, true)
+	draw_arc(c, radius, 0, TAU, 40, Color(1, 1, 1, 0.5), 2.0, true)
 
 func _steering_wheel() -> void:
 	var angle := steer * 1.75
@@ -286,17 +350,31 @@ func _steering_wheel() -> void:
 	draw_arc(_wheel, 34, 0, TAU, 40, AMBER, 2.5, true)
 	_text(_wheel + Vector2(0, 7), "IF", 20, AMBER, HORIZONTAL_ALIGNMENT_CENTER, 60)
 
+## where a rev count (thousands) sits on the tachometer
+static func rev_angle(thousands: float) -> float:
+	return deg_to_rad(115.0 + 255.0 * clampf(thousands / 8.0, 0.0, 1.0))
+
 func _dashboard() -> void:
 	var car = race.player
-	var c := Vector2(size.x * 0.5, size.y - 66 - _inset.y * 0.6)
-	draw_circle(c, 62, Color(0.03, 0.04, 0.06, 0.78))
-	var share := clampf((car.rpm - 900.0) / 7100.0, 0.0, 1.0)
-	draw_arc(c, 54, PI * 0.75, PI * 2.25, 48, Color(1, 1, 1, 0.14), 8.0, true)
-	draw_arc(c, 54, PI * 0.75, PI * (0.75 + 1.5 * share), 48, RED if share > 0.86 else AMBER, 8.0, true)
-	_text(c + Vector2(0, 8), str(int(absf(car.forward_speed) * 3.6)), 36, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 110)
-	_text(c + Vector2(0, 27), "كم/س", 14, Color(0.75, 0.8, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	var c := Vector2(size.x * 0.5, size.y - 86 - _inset.y * 0.6)
+	var radius := 76.0
+	draw_circle(c, radius + 4.0, Color(0.05, 0.06, 0.08, 0.34), true, -1.0, true)
+	for i in range(41):
+		var dir := Vector2.from_angle(rev_angle(i * 0.2))
+		var major := i % 5 == 0
+		var colour := Color(0.95, 0.25, 0.2, 0.9) if i >= 35 else Color(1, 1, 1, 0.85 if major else 0.5)
+		draw_line(c + dir * (radius - (11.0 if major else 6.0)), c + dir * radius, colour, 2.5 if major else 1.5, true)
+	for i in range(9):
+		var at := c + Vector2.from_angle(rev_angle(i)) * (radius - 21.0)
+		_text(at + Vector2(0, 5), str(i), 13, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 24)
+	var needle := Vector2.from_angle(rev_angle(car.rpm / 1000.0))
+	draw_line(c + needle * (radius * 0.6), c + needle * (radius - 1.0), Color(1.0, 0.16, 0.12), 4.0, true)
+	_text(c + Vector2(0, 8), str(int(absf(car.forward_speed) * 3.6)), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 110)
+	_text(c + Vector2(0, 27), "كم/س", 13, Color(0.82, 0.86, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	var gear_name: String = "R" if car.gear < 0 else str(car.gear)
-	_text(c + Vector2(0, 50), gear_name, 19, RED if car.gear < 0 else AMBER, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	var slot := Rect2(c + Vector2(-13, 45), Vector2(26, 27))
+	_panel(slot, Color(0.05, 0.06, 0.08, 0.5), Color(1, 1, 1, 0.75), 7)
+	_text(c + Vector2(0, 65), gear_name, 18, RED if car.gear < 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 40)
 
 func _minimap() -> void:
 	var centre := minimap_centre()
@@ -318,21 +396,21 @@ func _draw() -> void:
 		return
 	var car = race.player
 	_steering_wheel()
-	_pedal(_rects.gas, gas, Color(0.3, 1.0, 0.45), "بنزين", Vector2i(2, 4))
-	_pedal(_rects.brake, brake, RED, "فرامل", Vector2i(3, 2))
-	_pedal(_rects.clutch, clutch, AMBER, "كلتش", Vector2i(2, 2))
+	_pedal("gas", _rects.gas, gas)
+	_pedal("brake", _rects.brake, brake)
+	_pedal("clutch", _rects.clutch, clutch)
 	_nitro_button(_rects.nitro, car.nitro, car.nitro_active)
-	_drift_button(_rects.drift, drift)
+	_handbrake_button(_rects.drift, drift)
 	if _rects.has("up"):
-		_panel(_rects.up, Color(0.1, 0.12, 0.18, 0.85), AMBER)
+		_panel(_rects.up, Color(0.07, 0.08, 0.1, 0.35), Color(1, 1, 1, 0.6))
 		_text(_rects.up.get_center() + Vector2(0, 10), "▲ غيار", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 90)
-		_panel(_rects.down, Color(0.1, 0.12, 0.18, 0.85), AMBER)
+		_panel(_rects.down, Color(0.07, 0.08, 0.1, 0.35), Color(1, 1, 1, 0.6))
 		_text(_rects.down.get_center() + Vector2(0, 10), "▼ غيار", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 90)
-	_panel(_rects.pause, Color(0.05, 0.07, 0.11, 0.75), Color(1, 1, 1, 0.5), 12)
+	_disc(_rects.pause)
 	var p: Vector2 = _rects.pause.get_center()
 	draw_rect(Rect2(p + Vector2(-9, -11), Vector2(6, 22)), Color.WHITE)
 	draw_rect(Rect2(p + Vector2(3, -11), Vector2(6, 22)), Color.WHITE)
-	_panel(_rects.camera, Color(0.05, 0.07, 0.11, 0.75), Color(1, 1, 1, 0.5), 12)
+	_disc(_rects.camera)
 	var q: Vector2 = _rects.camera.get_center()
 	draw_rect(Rect2(q + Vector2(-14, -8), Vector2(28, 19)), Color.WHITE)
 	draw_circle(q + Vector2(0, 2), 6.0, Color(0.1, 0.12, 0.18))

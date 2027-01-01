@@ -59,6 +59,7 @@ var _query := PhysicsRayQueryParameters3D.new()
 var wheel_pivots: Array = []
 var wheel_spin := 0.0
 var brake_material: StandardMaterial3D
+var rain_light := false   # tail lamps stay bright in the rain
 var reverse_lamps: Node3D
 var headlamps: Array = []
 
@@ -361,7 +362,8 @@ func _process(delta: float) -> void:
 		if pivot.get_child_count() > 0:
 			(pivot.get_child(0) as Node3D).rotation.x = wheel_spin
 	if brake_material:
-		brake_material.emission_energy_multiplier = 7.0 if braking or handbrake_input else 0.9
+		var idle := 3.4 if rain_light else 0.9
+		brake_material.emission_energy_multiplier = (9.0 if rain_light else 7.0) if braking or handbrake_input else idle
 	if reverse_lamps:
 		reverse_lamps.visible = reversing
 

@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,7 +55,7 @@ jobs:
           # parts off step by step and record which run got through.
           run() { # driver-args plain
             echo "=== render with $1 plain=$2" | tee -a shots/render.log
-            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $1 --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$2 > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
+            timeout 2700 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path godot $1 --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$2 > /tmp/run.log 2>&1 || echo "render exit $?" >> /tmp/run.log
             cat /tmp/run.log >> shots/render.log
             grep -q "TOUR COMPLETE" /tmp/run.log
           }
@@ -103,7 +103,7 @@ jobs:
     # iOS draws with Metal, so the same tour also runs on a Mac with Metal
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot 4.8
@@ -127,8 +127,8 @@ jobs:
             echo "=== metal render plain=$1" | tee -a shots/render.log
             "$GODOT" --path godot --rendering-driver metal --audio-driver Dummy --resolution 1280x592 -- --shots="$PWD/shots" --plain=$1 > /tmp/run.log 2>&1 &
             pid=$!
-            # macOS has no timeout(1): stop a hung run after 15 minutes
-            ( sleep 900; kill -9 $pid ) > /dev/null 2>&1 &
+            # macOS has no timeout(1): stop a hung run after 35 minutes
+            ( sleep 2100; kill -9 $pid ) > /dev/null 2>&1 &
             watchdog=$!
             wait $pid || echo "render exit $?" >> /tmp/run.log
             kill $watchdog 2>/dev/null || true

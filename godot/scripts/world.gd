@@ -10,6 +10,7 @@ const Water := preload("res://scripts/water.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const City := preload("res://scripts/city/city_generator.gd")
+const Trackside := preload("res://scripts/trackside.gd")
 
 var map_def: Dictionary
 var track
@@ -20,6 +21,7 @@ var water
 var scenery
 var vfx
 var city
+var trackside
 var probe: ReflectionProbe
 var build_ms := {}
 var _probe_anchor := Vector3(1.0e9, 0, 0)
@@ -49,6 +51,8 @@ func build(map_id: String) -> void:
 		water.add_ford(track, range_def)
 	if map_id == "coast":
 		water.add_sea(Terrain.SEA_LEVEL, 7000.0)
+	if map_def.get("wet", false):
+		water.set_road(road.material)
 	if map_id == "neon":
 		city = City.new()
 		add_child(city)
@@ -58,6 +62,10 @@ func build(map_id: String) -> void:
 	scenery.city = city
 	add_child(scenery)
 	_timed("scenery", func(): scenery.build(track, terrain, map_def))
+	trackside = Trackside.new()
+	trackside.city = city
+	add_child(trackside)
+	_timed("trackside", func(): trackside.build(track, map_def))
 	vfx = Vfx.new()
 	add_child(vfx)
 	_timed("effects", func(): vfx.build(map_id))
@@ -77,6 +85,7 @@ func set_night(value: float) -> void:
 	scenery.set_night(atmosphere.night)
 	if city:
 		city.set_night(atmosphere.night)
+	trackside.set_night(atmosphere.night)
 
 ## keeps reflections, lamp lights and weather around the viewer
 func follow(focus: Vector3, forward: Vector3, delta: float) -> void:
@@ -84,5 +93,6 @@ func follow(focus: Vector3, forward: Vector3, delta: float) -> void:
 		_probe_anchor = focus
 		probe.global_position = focus + Vector3(0, 6, 0)
 	atmosphere.tick(delta)
+	trackside.tick(delta)
 	scenery.update_lights(focus, delta)
 	vfx.update(focus, forward)

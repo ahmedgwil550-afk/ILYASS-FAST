@@ -93,7 +93,7 @@ func home() -> void:
 	_button(box, "سباق سريع", "maps", null, 62)
 	var cup: Dictionary = career.state.championship
 	var round_index: int = int(cup.round) + 1
-	_button(box, "متابعة البطولة (%d/4)" % round_index if cup.active else "البطولة", "championship", null, 56)
+	_button(box, "متابعة البطولة (%d/%d)" % [round_index, Data.MAPS.size()] if cup.active else "البطولة", "championship", null, 56)
 	_button(box, "الكراج", "garage")
 	_button(box, "الإعدادات", "settings")
 	_label(box, "Mercedes-AMG GT3 model by vecarz (CC BY 4.0)", 12, Color(0.8, 0.85, 0.9))
@@ -101,12 +101,12 @@ func home() -> void:
 func maps() -> void:
 	close()
 	screen = "maps"
-	var box := _column(0.05, 430, 9)
-	_label(box, "اختر الحلبة", 34, GOLD)
+	var box := _column(0.05, 430, 6)
+	_label(box, "اختر الحلبة", 30, GOLD)
 	for m in Data.MAPS:
 		var best: float = career.state.best.get(m.id, 0.0)
 		var record := "" if best <= 0.0 else "  •  " + Touch.clock(best)
-		_button(box, "%s\n%s%s" % [m.name, m.about, record], "race", m.id, 72)
+		_button(box, "%s\n%s%s" % [m.name, m.about, record], "race", m.id, 68)
 	_button(box, "رجوع", "home", null, 44)
 
 func garage(shown: String) -> void:

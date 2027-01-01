@@ -12,6 +12,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float night = 0.0;
 uniform float cloudiness = 0.45;
 uniform float drift = 0.0;
+uniform float overcast = 0.0; // a low rain cloud lid that hides the sun
 
 float hash(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
@@ -50,6 +51,10 @@ void sky() {
 		float s = hash(floor(p));
 		float star = step(0.9965, s) * smoothstep(0.45, 0.05, length(fract(p) - 0.5));
 		col += vec3(star) * dark * 3.0 * (1.0 - cover);
+	}
+	if (overcast > 0.0) {
+		vec3 lid = mix(hor, top, pow(h, 0.8)) * (0.84 + 0.34 * n);
+		col = mix(col, mix(hor, lid, smoothstep(0.02, 0.18, dir.y)), overcast);
 	}
 	if (dir.y < 0.0) {
 		col = mix(hor, ground * (1.0 - dark * 0.95), smoothstep(0.0, 0.25, -dir.y));
